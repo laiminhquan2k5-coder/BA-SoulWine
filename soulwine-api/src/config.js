@@ -46,7 +46,7 @@ export const ROLES = {
   accountant: "Kế toán",
   sales_manager: "Quản lý bán hàng",
   sales_staff: "Nhân viên bán hàng",
-  warehouse_manager: "Quản lý kho",
+  warehouse_manager: "Thủ kho",
   warehouse_staff: "Nhân viên kho"
 };
 

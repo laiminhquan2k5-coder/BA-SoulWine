@@ -599,7 +599,7 @@ export const services = {
       const reservation = store.find("reservations", id);
       if (!reservation) notFound("Không tìm thấy bản ghi giữ hàng.");
       const reason = String(body?.reason || "").trim();
-      if (!reason) badRequest("reason_required", "Cần nêu lý do nhả giữ.");
+      if (!reason) badRequest("reason_required", "Cần nêu lý do giải phóng hàng giữ.");
       store.transact({ actor: ctx.actor, action: "reservations.release", requestId: ctx.requestId, method: ctx.method, route: `reservations/${id}`, ip: ctx.ip, userAgent: ctx.userAgent }, (tx) => {
         const record = tx.find("reservations", id);
         if (record.status !== "holding") conflict("reservation_state", "Bản ghi không còn giữ hàng.");
@@ -612,8 +612,8 @@ export const services = {
         }
         record.status = "released";
         record.releasedAt = new Date().toISOString();
-        addMovement(tx, "Nhả giữ", record.sku, -record.qty, product.physical, product.held, record.order, reason);
-        tx.note(`${ctx.actor.name} nhả giữ ${record.qty} ${record.sku} của ${record.order}: ${reason}.`);
+        addMovement(tx, "Giải phóng hàng giữ", record.sku, -record.qty, product.physical, product.held, record.order, reason);
+        tx.note(`${ctx.actor.name} giải phóng ${record.qty} ${record.sku} của ${record.order}: ${reason}.`);
       });
       return store.find("reservations", id);
     }
@@ -1059,7 +1059,6 @@ export const services = {
       const policy = passwordPolicyError(password);
       if (policy) badRequest("weak_password", policy);
       const roleIds = requireRoles(body.roleIds);
-      if (body.mustChange !== undefined && typeof body.mustChange !== "boolean") badRequest("invalid_input", "mustChange phải là true hoặc false.");
       let userId = null;
       store.transact({ actor: ctx.actor, action: "users.create", requestId: ctx.requestId, method: ctx.method, route: "users", ip: ctx.ip, userAgent: ctx.userAgent }, (tx) => {
         const user = {
@@ -1071,7 +1070,6 @@ export const services = {
         const { salt, hash } = hashPassword(password);
         tx.list("credentials").push({
           userId: user.id, email, salt, hash,
-          mustChange: body.mustChange === undefined ? true : !!body.mustChange,
           failedAttempts: 0, locked: false, lockUntil: null, pending: false,
           updatedAt: new Date().toISOString()
         });

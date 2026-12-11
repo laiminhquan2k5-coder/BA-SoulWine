@@ -53,19 +53,6 @@ async function login(role, { selectRole = false } = {}) {
   return token;
 }
 
-async function establish(role, newPassword) {
-  const initial = passwordFor(role);
-  const first = await api("POST", "/api/auth/login", { body: { email: emails[role], password: initial } });
-  assert.equal(first.status, 200, JSON.stringify(first.data));
-  const change = await api("POST", "/api/auth/change-password", { token: first.data.token, body: { currentPassword: initial, newPassword, confirm: newPassword } });
-  assert.equal(change.status, 200, JSON.stringify(change.data));
-  accountPassword[emails[role]] = newPassword;
-  const token = change.data.token;
-  const selected = await api("POST", "/api/auth/session", { token, body: { role } });
-  assert.equal(selected.status, 200, JSON.stringify(selected.data));
-  return token;
-}
-
 before(async () => {
   const app = createApp(dataDir, { logging: false, recoveryMailer: async (message) => { recoveryMessages.push(message); } });
   store = app.store;
@@ -122,27 +109,23 @@ describe("SoulWine API", () => {
     assert.equal((await api("POST", "/api/auth/login", { body: { email: emails.director, password: "SW-Giamdoc@2026" } })).status, 401);
     const recovered = await api("POST", "/api/auth/login", { body: { email: emails.director, password: "Kh0iPhuc@2026" } });
     assert.equal(recovered.status, 200);
-    assert.equal(recovered.data.mustChange, false);
     assert.equal(store.find("credentials", "U-001").locked, false);
     accountPassword[emails.director] = "Kh0iPhuc@2026";
     const otpNote = store.journal.filter((event) => event.kind === "activity" && /khôi phục quyền truy cập thành công/i.test(event.summary || ""));
     assert.ok(otpNote.length >= 1);
   });
 
-  it("tách quyền Giám đốc và Thủ kho; chỉ cho đặt mật khẩu trong phiên khởi tạo", async () => {
+  it("tách quyền Giám đốc và Thủ kho; mật khẩu được cấp dùng được ngay", async () => {
     const director = await login("director");
     assert.equal((await api("GET", "/api/stock", { token: director })).status, 200);
     assert.equal((await api("POST", "/api/auth/session", { token: director, body: { role: "warehouse_manager" } })).data.code, "invalid_role");
     const warehouse = await login("warehouse_manager");
-    assert.equal((await api("GET", "/api/stock", { token: warehouse })).data.code, "must_change_password");
+    assert.equal((await api("GET", "/api/stock", { token: warehouse })).status, 200);
     assert.equal((await api("POST", "/api/auth/session", { token: warehouse, body: { role: "director" } })).data.code, "invalid_role");
-    const denied = await api("POST", "/api/auth/change-password", { token: director, body: { currentPassword: accountPassword[emails.director], newPassword: "DoiLan2@2026" } });
-    assert.equal(denied.status, 403);
-    assert.equal(denied.data.code, "password_reset_required");
   });
 
   it("ghi nhận yêu cầu trái quyền vào nhật ký (request.rejected)", async () => {
-    const salesToken = await establish("sales_staff", "NhanVien@2026");
+    const salesToken = await login("sales_staff", { selectRole: true });
     const denied = await api("POST", "/api/products", { token: salesToken, body: { sku: "SW-XXX", name: "Sai quyền", retail: 1, wholesale: 1, min: 0 } });
     assert.equal(denied.status, 403);
     const rejected = store.journal.filter((event) => event.action === "request.rejected" && (event.summary || "").includes("/api/products"));
@@ -168,8 +151,8 @@ describe("SoulWine API", () => {
   });
 
   it("chuỗi mua hàng: yêu cầu mua đủ hai phê duyệt → đơn đặt hàng → tiếp nhận nhập kho tăng tồn", async () => {
-    const manager = await establish("warehouse_manager", "QuanLyKho@2026");
-    const accountant = await establish("accountant", "KeToanMoi@2026");
+    const manager = await login("warehouse_manager", { selectRole: true });
+    const accountant = await login("accountant", { selectRole: true });
     const director = await login("director", { selectRole: true });
     assert.equal((await api("PUT", "/api/settings", { token: director, body: { rules: { receiptTolerance: 5 } } })).status, 200);
     const request = await api("POST", "/api/purchase-requests", { token: manager, body: { supplier: "NCC-001", note: "Bổ sung tồn phục vụ hợp đồng", needed: "2026-12-01", lines: [{ sku: "SW-100", qty: 10, price: 500000 }] } });
@@ -199,7 +182,7 @@ describe("SoulWine API", () => {
   });
 
   it("báo giá → phê duyệt → hợp đồng đủ chữ ký → đơn thực hiện → thanh toán", async () => {
-    const sales = await establish("sales_manager", "QuanLyBan@2026");
+    const sales = await login("sales_manager", { selectRole: true });
     const director = await login("director", { selectRole: true });
     const accountant = await login("accountant");
     const quote = await api("POST", "/api/quotes", { token: sales, body: { customerId: "KH-001", lines: [{ sku: "SW-100", qty: 8, price: 800000 }], note: "Giao 1 đợt" } });
@@ -312,10 +295,9 @@ describe("SoulWine API", () => {
     assert.equal(store.find("credentials", "U-004").locked, true);
     assert.equal((await api("POST", "/api/users/U-004/unlock", { token: director })).status, 200);
     assert.equal(store.find("credentials", "U-004").locked, false);
-    assert.equal((await api("POST", "/api/users/U-004/password", { token: director, body: { password: "CapLai@2026", mustChange: true } })).status, 200);
-    const firstLogin = await api("POST", "/api/auth/login", { body: { email: emails.sales_staff, password: "CapLai@2026" } });
-    assert.equal(firstLogin.status, 200);
-    assert.equal(firstLogin.data.mustChange, true);
+    assert.equal((await api("POST", "/api/users/U-004/password", { token: director, body: { password: "CapLai@2026" } })).status, 200);
+    const reissuedLogin = await api("POST", "/api/auth/login", { body: { email: emails.sales_staff, password: "CapLai@2026" } });
+    assert.equal(reissuedLogin.status, 200);
     assert.ok(store.journal.some((event) => event.kind === "activity" && /cấp lại mật khẩu/.test(event.summary || "")));
   });
 

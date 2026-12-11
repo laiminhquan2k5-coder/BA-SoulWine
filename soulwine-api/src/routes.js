@@ -1,5 +1,5 @@
 import { ApiError, badRequest, forbidden, corsHeaders, notFound } from "./http/http.js";
-import { changePassword, forgotPassword, login, logout, reissuePassword, resetPassword, requirePermission, requireSession, requireFullSession, selectRole, unlockAccount } from "./auth/auth.js";
+import { forgotPassword, login, logout, reissuePassword, resetPassword, requirePermission, requireSession, requireFullSession, selectRole, unlockAccount } from "./auth/auth.js";
 import { availableOf, eligibilityReason, orderEligible, services, stockSummary } from "./domain/domain.js";
 import { queryJournal } from "./store/store.js";
 import { readSharedWorkspace, saveSharedWorkspace } from "./store/shared-workspace.js";
@@ -36,9 +36,8 @@ export function registerRoutes(router, store, recoveryMailer) {
   router.post("/api/auth/reset-password", (ctx) => resetPassword(store, ctx, ctx.body, recoveryMailer));
   router.post("/api/auth/logout", (ctx) => { requireSession(ctx); return logout(store, ctx); });
   router.post("/api/auth/session", (ctx) => selectRole(store, ctx, ctx.body));
-  router.post("/api/auth/change-password", (ctx) => changePassword(store, ctx, ctx.body));
 
-  router.get("/api/users", (ctx) => { requirePerm(ctx, "users.read"); return { items: store.list("users").map((user) => ({ ...user, credential: (() => { const credential = store.find("credentials", user.id); return { email: credential.email, mustChange: credential.mustChange, locked: credential.locked, lockUntil: credential.lockUntil, pending: credential.pending }; })() })), total: store.list("users").length }; });
+  router.get("/api/users", (ctx) => { requirePerm(ctx, "users.read"); return { items: store.list("users").map((user) => ({ ...user, credential: (() => { const credential = store.find("credentials", user.id); return { email: credential.email, locked: credential.locked, lockUntil: credential.lockUntil, pending: credential.pending }; })() })), total: store.list("users").length }; });
   router.post("/api/users", (ctx) => { requirePerm(ctx, "users.write"); return services.users.create(store, ctx, ctx.body); });
   router.patch("/api/users/:id", (ctx) => { requirePerm(ctx, "users.write"); return services.users.update(store, ctx, ctx.params.id, ctx.body); });
   router.post("/api/users/:id/password", (ctx) => { requirePerm(ctx, "credentials.reissue"); return reissuePassword(store, ctx, ctx.params.id, ctx.body); });

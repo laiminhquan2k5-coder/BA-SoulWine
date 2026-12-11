@@ -10,7 +10,7 @@ export function seedState() {
   for (const account of accounts) {
     collections.users.push({ id: account.id, name: account.name, email: account.email, phone: "", dept: account.dept, roleIds: [...account.roleIds], status: "user_active", createdAt: now });
     const { salt, hash } = hashPassword(config.production ? config.bootstrapAdmin.password : config.initialPasswords[account.id]);
-    collections.credentials.push({ userId: account.id, email: account.email, salt, hash, mustChange: true, failedAttempts: 0, locked: false, lockUntil: null, pending: false, updatedAt: now });
+    collections.credentials.push({ userId: account.id, email: account.email, salt, hash, failedAttempts: 0, locked: false, lockUntil: null, pending: false, updatedAt: now });
   }
   collections.settings.push({
     id: "singleton",
@@ -38,7 +38,7 @@ export function splitLegacyWarehouseAccount(store) {
       if (users.some((user) => user.id === account.id || user.email?.toLowerCase() === account.email) || credentials.some((entry) => entry.userId === account.id || entry.email?.toLowerCase() === account.email)) return;
       const { salt, hash } = hashPassword(config.initialPasswords[account.id]);
       users.push({ ...structuredClone(account), phone: "", status: "user_active", createdAt: now });
-      credentials.push({ userId: account.id, email: account.email, salt, hash, mustChange: true, failedAttempts: 0, locked: false, lockUntil: null, pending: false, updatedAt: now });
+      credentials.push({ userId: account.id, email: account.email, salt, hash, failedAttempts: 0, locked: false, lockUntil: null, pending: false, updatedAt: now });
     }
     director.roleIds = director.roleIds.filter((role) => role !== "warehouse_manager");
     for (const session of tx.list("sessions")) {

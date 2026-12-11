@@ -40,7 +40,9 @@ const ACTION_ROLES = {
   "new-contract": ["sales_manager", "sales_staff"],
   "add-shipment": ["sales_manager", "sales_staff"],
   "upload-scan": ["accountant", "sales_manager"],
-  "liquidate-contract": ["director", "sales_manager"]
+  "liquidate-contract": ["director", "sales_manager"],
+  "revise-contract": ["sales_manager", "sales_staff"],
+  "cancel-contract": ["director", "sales_manager"]
 };
 Object.assign(ACTION_ROLES, {
   "delivery-result": ["sales_staff", "sales_manager", "warehouse_manager"],
@@ -435,6 +437,11 @@ function remainingOf(record) {
   return Math.max(0, (record.value ?? record.total) - record.paid);
 }
 
+function addDocument(entry) {
+  if (state.documents.some((document) => document.code === entry.code)) return;
+  state.documents.unshift({ date: todayText(), owner: currentUser().name, file: "", ...entry });
+}
+
 function applyPayment(payment) {
   if (payment.status === "confirmed") return;
   const record = canonicalPaymentRecord(payment.record);
@@ -453,6 +460,7 @@ function applyPayment(payment) {
     }
   });
   syncCustomerBalances();
+  addDocument({ code: payment.id, type: "Phiếu thu", record: payment.record, amount: payment.amount, file: payment.proofName || "", fileId: payment.fileId });
   addAudit("Xác nhận thanh toán", payment.id, `${payment.record} · ${money(payment.amount)}`, "success");
 }
 
@@ -584,8 +592,8 @@ function releaseReservation(id) {
   if (!reservation || reservation.status !== "holding") return toast("Bản ghi không còn giữ hàng.", "info");
   const lock = stockLock(reservation.sku);
   if (lock) return toast(`SKU ${reservation.sku} đang khóa theo kỳ ${lock.code}.`, "warning");
-  showForm("Nhả giữ hàng", `${inputField("reason", "Lý do nhả giữ", "text", "", "required maxlength=200")}<div class="banner warning mt-16">Giải phóng ${reservation.qty} đơn vị cho ${escapeHtml(reservation.order)}; không thay đổi tồn vật lý.</div>`, (data) => {
-    if (!data.get("reason").trim()) return formError("Cần nêu lý do nhả giữ.");
+  showForm("Giải phóng hàng giữ", `${inputField("reason", "Lý do giải phóng", "text", "", "required maxlength=200")}<div class="banner warning mt-16">Giải phóng ${reservation.qty} đơn vị cho ${escapeHtml(reservation.order)}; không thay đổi tồn vật lý.</div>`, (data) => {
+    if (!data.get("reason").trim()) return formError("Cần nêu lý do giải phóng hàng giữ.");
     if (!guardAction("release-reservation") || reservation.status !== "holding") return formError("Bản ghi không còn giữ hàng.");
     const currentLock = stockLock(reservation.sku);
     if (currentLock) return formError(`SKU ${reservation.sku} đang khóa theo kỳ ${currentLock.code}.`);
@@ -596,10 +604,10 @@ function releaseReservation(id) {
     if (line) line.held -= reservation.qty;
     reservation.status = "released";
     if (order) syncIssueReadiness(order);
-    addMovement("Nhả giữ", reservation.sku, -reservation.qty, product.physical, product.held, reservation.order, data.get("reason"));
-    addAudit("Nhả giữ hàng", reservation.id, data.get("reason"));
+    addMovement("Giải phóng hàng giữ", reservation.sku, -reservation.qty, product.physical, product.held, reservation.order, data.get("reason"));
+    addAudit("Giải phóng hàng giữ", reservation.id, data.get("reason"));
     closeDialog(); render(true); toast("Đã giải phóng lượng giữ.");
-  }, { submitLabel: "Nhả giữ" });
+  }, { submitLabel: "Giải phóng hàng giữ" });
 }
 
 function showRetailOrderForm() {
@@ -638,7 +646,7 @@ function applyOrderRelease(plan, reason) {
       reservation.qty -= qty;
       state.reservations.unshift({ ...reservation, id: nextCode(state.reservations, "id", `GR-${new Date().getFullYear()}-`), qty, status: "released", note: reason });
     }
-    addMovement("Nhả giữ", product.sku, -qty, product.physical, product.held, reservation.order, reason);
+    addMovement("Giải phóng hàng giữ", product.sku, -qty, product.physical, product.held, reservation.order, reason);
   }
 }
 
@@ -650,7 +658,7 @@ function showOrderChange(code, cancel = false) {
   const addressFields = cancel ? "" : shippingAddressFields(customer, order.address);
   const editableQty = !cancel && !order.contract;
   const quantities = editableQty ? order.lines.map((line, index) => inputField(`qty-${index}`, productName(line.sku), "number", line.qty, "required min=1 step=1")).join("") : "";
-  const explanation = cancel ? "Hủy đơn sẽ nhả toàn bộ lượng giữ. Không tự hoàn tiền hoặc hủy hợp đồng liên quan." : order.contract ? "Số lượng đơn sỉ theo hợp đồng. Chỉ được đổi địa chỉ tại đây." : "Giảm lượng đặt sẽ nhả phần giữ thừa. Nếu đã thu vượt giá trị mới, phần chênh lệch được ghi nhận để Kế toán đối chiếu, không tự hoàn tiền.";
+  const explanation = cancel ? "Hủy đơn sẽ giải phóng toàn bộ lượng giữ. Không tự hoàn tiền hoặc hủy hợp đồng liên quan." : order.contract ? "Số lượng đơn sỉ theo hợp đồng. Chỉ được đổi địa chỉ tại đây." : "Giảm lượng đặt sẽ giải phóng phần giữ thừa. Nếu đã thu vượt giá trị mới, phần chênh lệch được ghi nhận để Kế toán đối chiếu, không tự hoàn tiền.";
   showForm(cancel ? "Hủy đơn hàng" : "Cập nhật đơn hàng", `${cancel ? "" : `<div class="form-grid">${addressFields}${quantities}</div>`}${inputField("reason", "Lý do", "text", "", "required maxlength=240")}<div class="banner warning mt-16">${explanation}</div>`, (data) => {
     if (!guardAction(action) || !canChangeOrder(order)) return formError("Đơn không còn ở trạng thái được sửa hoặc hủy.");
     const reason = data.get("reason").trim();
@@ -667,7 +675,7 @@ function showOrderChange(code, cancel = false) {
     if (changedQty && total > order.paid && order.lines.some((line) => line.held > 0)) return formError("Đơn đang giữ hàng. Không tăng giá trị đơn vượt số tiền đã xác nhận.");
     const plan = orderReleasePlan(order, next);
     const lock = stockLock(plan.map(({ product }) => product.sku));
-    if (lock) return formError(`Có SKU cần nhả giữ đang khóa theo kỳ ${lock.code}.`);
+    if (lock) return formError(`Có SKU cần giải phóng hàng giữ đang khóa theo kỳ ${lock.code}.`);
     const previous = order.status;
     applyOrderRelease(plan, reason);
     if (cancel) {
@@ -685,7 +693,7 @@ function showOrderChange(code, cancel = false) {
     syncIssueReadiness(order);
     syncCustomerBalances();
     addAudit(cancel ? "Hủy đơn hàng" : "Cập nhật đơn hàng", code, `${previous} → ${order.status} · ${reason}${order.paymentAdjustment ? ` · Tiền chờ Kế toán xử lý: ${money(order.paymentAdjustment)}` : ""}`);
-    closeDialog(); render(true); toast(cancel ? "Đã hủy đơn và nhả hàng giữ." : "Đã cập nhật đơn hàng.");
+    closeDialog(); render(true); toast(cancel ? "Đã hủy đơn và giải phóng hàng giữ." : "Đã cập nhật đơn hàng.");
   }, { submitLabel: cancel ? "Xác nhận hủy" : "Lưu thay đổi", input: cancel ? undefined : updateShippingAddressField });
 }
 
@@ -780,6 +788,7 @@ function issueOrder(code) {
       addMovement("Xuất kho", product.sku, -qty, product.physical, product.held, issue.code, code);
     });
     state.issues.unshift(issue); order.status = "issued";
+    addDocument({ code: issue.code, type: "Phiếu xuất kho", record: code });
     request.status = "issued";
     const recorded = order.issueRequests?.find((entry) => entry.requestedAt === request.requestedAt);
     if (recorded) Object.assign(recorded, { status: "issued", issue: issue.code });
@@ -1150,7 +1159,7 @@ function showUserForm(id) {
   const existing = id ? state.users.find((user) => user.id === id) : null;
   const value = (name) => existing?.[name] || "";
   const passwordFields = existing ? "" : `${inputField("password", "Mật khẩu ban đầu", "password", "", "required minlength=8 maxlength=64 autocomplete=new-password")}${inputField("confirm", "Nhập lại mật khẩu ban đầu", "password", "", "required autocomplete=new-password")}`;
-  const passwordNotes = existing ? "" : `<label class="checkline mt-12"><input type="checkbox" name="mustChange" checked> Yêu cầu nhân sự đổi mật khẩu ở lần đăng nhập đầu tiên</label><p class="hint mt-12">Mật khẩu được băm trước khi lưu trên thiết bị. Nhân sự dùng email và mật khẩu này để đăng nhập; hãy chuyển trực tiếp, không gửi qua kênh không bảo mật.</p>`;
+  const passwordNotes = existing ? "" : `<p class="hint mt-12">Mật khẩu được băm trước khi lưu trên thiết bị. Nhân sự dùng email và mật khẩu này để đăng nhập; hãy chuyển trực tiếp, không gửi qua kênh không bảo mật.</p>`;
   showForm(existing ? "Cập nhật nhân sự" : "Thêm nhân sự", `<div class="form-grid">${inputField("name", "Họ tên", "text", value("name"), "required")}${inputField("email", "Email đăng nhập", "email", value("email"), "required")}${inputField("phone", "Điện thoại", "tel", value("phone"), "required")}${selectField("dept", "Bộ phận", DEPARTMENTS.map((dept) => [dept, dept]), value("dept"))}${selectField("role", "Vai trò được phân công", Object.entries(ROLES).map(([key, role]) => [key, role.label]), existing?.roleIds[0])}${passwordFields}</div>${passwordNotes}`, async (data) => {
     const email = data.get("email").trim().toLowerCase();
     const emailOwner = credentialByEmail(email);
@@ -1168,7 +1177,7 @@ function showUserForm(id) {
     if (data.get("password") !== data.get("confirm")) return formError("Mật khẩu nhập lại chưa khớp.");
     const user = { id: nextCode(state.users, "id", "U-", 3), ...fields, status: "user_active" };
     state.users.push(user);
-    await createUserCredential(user.id, email, data.get("password"), data.has("mustChange"));
+    await createUserCredential(user.id, email, data.get("password"));
     addAudit("Thêm nhân sự", email, `${dept} · ${role.label}`);
     closeDialog(); render(true); toast("Đã thêm hồ sơ và cấp tài khoản đăng nhập.");
   });
@@ -1400,6 +1409,37 @@ function dispatchAction(action, data = {}) {
         closeDialog(); render(true); toast("Đã gửi yêu cầu chỉnh sửa cho bộ phận bán hàng.");
       });
     }
+    case "revise-contract": {
+      const contract = contractByCode(data.code);
+      const open = () => contract?.status === "checking" && contract.changeRequest && !contract.changeRequestResolved;
+      if (!open()) return toast("Hợp đồng không có yêu cầu chỉnh sửa đang chờ.", "info");
+      return showForm("Cập nhật hợp đồng theo yêu cầu", `<div class="banner warning mb-16">${escapeHtml(contract.changeRequest.note)}</div><div class="form-grid">${selectField("scheme", "Thanh toán", [["50/50", "50/50 theo thỏa thuận"], ["100%", "100% trước giao hàng"]], contract.scheme)}${inputField("due", "Hạn thanh toán", "date", isoDate(contract.due), "required")}</div>${inputField("note", "Nội dung đã chỉnh sửa", "text", "", "required maxlength=240")}`, (form) => {
+        if (!guardAction(action) || !open()) return formError("Hợp đồng không còn chờ chỉnh sửa.");
+        const note = form.get("note").trim();
+        if (!note || !/^\d{4}-\d{2}-\d{2}$/.test(form.get("due")) || !["50/50", "100%"].includes(form.get("scheme"))) return formError("Nhập nội dung đã chỉnh sửa, phương án và hạn thanh toán hợp lệ.");
+        contract.scheme = form.get("scheme");
+        contract.due = displayDate(form.get("due"));
+        contract.revisions = [...(contract.revisions || []), { ...contract.changeRequest, revision: note, revisedBy: currentUser().name, revisedAt: nowStamp() }];
+        contract.changeRequest = null;
+        addAudit("Cập nhật hợp đồng theo yêu cầu", contract.code, note);
+        closeDialog(); render(true); toast("Đã cập nhật và trình lại Kế toán kiểm tra.");
+      }, { submitLabel: "Lưu và trình lại" });
+    }
+    case "cancel-contract": {
+      const contract = contractByCode(data.code);
+      const cancellable = () => ["checking", "pending_sign", "active"].includes(contract?.status);
+      if (!cancellable()) return toast("Hợp đồng đã kết thúc.", "info");
+      return showForm("Hủy hợp đồng", `${inputField("reason", "Căn cứ hai bên thống nhất hủy", "text", "", "required maxlength=240")}<div class="banner warning mt-16">Đã thu ${money(contract.paid)}. Hủy hợp đồng không tự hoàn tiền hoặc xóa chứng từ.</div>`, (form) => {
+        if (!guardAction(action) || !cancellable()) return formError("Hợp đồng không còn được hủy.");
+        const reason = form.get("reason").trim();
+        if (!reason) return formError("Nhập căn cứ hai bên thống nhất hủy.");
+        if (state.orders.some((order) => order.contract === contract.code && order.status !== "cancelled")) return formError("Hủy đơn thực hiện trước khi hủy hợp đồng.");
+        Object.assign(contract, { status: "cancelled", cancelReason: reason, cancelledAt: nowStamp(), cancelledBy: currentUser().name });
+        syncCustomerBalances();
+        addAudit("Hủy hợp đồng", contract.code, reason, "danger");
+        closeDialog(); render(true); toast("Đã hủy hợp đồng và giữ lịch sử.");
+      }, { submitLabel: "Xác nhận hủy" });
+    }
     case "new-user": return showUserForm();
     case "toggle-user": {
       const user = state.users.find((item) => item.id === data.id);
@@ -1582,7 +1622,10 @@ function showDeliveryResultForm(code, result) {
     const status = all ? "delivered" : acceptedItems.some(({ qty }) => qty > 0) ? "delivery_partial" : "failed";
     const recordedAt = new Date().toISOString();
     Object.assign(delivery, { status, acceptedItems, note: all ? "Khách đã ký nhận đủ hàng" : reason, resultReceivedAt: receivedAt, resultRecordedAt: recordedAt });
-    if (attachment) Object.assign(delivery, { evidence: file.name, evidenceId: attachment.id });
+    if (attachment) {
+      Object.assign(delivery, { evidence: file.name, evidenceId: attachment.id });
+      addDocument({ code: `BBGN-${code}-${deliveryAttempts(delivery).length + 1}`, type: "Biên bản giao nhận", record: delivery.order, file: file.name, fileId: attachment.id });
+    }
     const remainingItems = deliveryOutstandingItems(delivery);
     delivery.attempts = [...attempts, { status: result, scheduledAt, resultReceivedAt: receivedAt, resultRecordedAt: recordedAt, acceptedItems: acceptedNow, remainingItems, evidenceId: attachment?.id, reason, actorId: state.activeUserId }];
     const shipment = deliveryShipment(delivery);

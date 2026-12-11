@@ -4,7 +4,7 @@
   const LEGACY_SAMPLE_SET_IDS = ["soulwine-linked-v1", "soulwine-linked-v2-compact"];
   const COLLECTION_KEYS = ["products", "customers", "suppliers", "quotes", "approvals", "contracts", "orders", "payments", "reservations", "issues", "deliveries", "returns", "receipts", "purchaseRequests", "purchaseOrders", "documents", "movements", "stocktakes"];
   const PRIMARY_KEYS = { products: "sku", customers: "id", suppliers: "id", approvals: "id", payments: "id", reservations: "id", movements: "id" };
-  const ROLE_NAMES = { director: "Giám đốc", accountant: "Kế toán", sales_manager: "Quản lý bán hàng", sales_staff: "Nhân viên bán hàng", warehouse_manager: "Quản lý kho", warehouse_staff: "Nhân viên kho" };
+  const ROLE_NAMES = { director: "Giám đốc", accountant: "Kế toán", sales_manager: "Quản lý bán hàng", sales_staff: "Nhân viên bán hàng", warehouse_manager: "Thủ kho", warehouse_staff: "Nhân viên kho" };
 
   function pdfContent(reference) {
     const text = `SOULWINE - DU LIEU MINH HOA | ${reference} | KHONG PHAI CHUNG TU THAT`;
@@ -84,7 +84,7 @@
       for (const role of ["accountant", "director"]) approval("purchase", request.code, role, request.approvals[role] ? "approved" : "pending", lines, request.amount, iso(days, 8, 10), "warehouse_manager");
       if (mode === "pending") return { request };
       const po = add("purchaseOrders", { code: code("PO"), supplier: supplier.id, request: request.code, createdAt: display(iso(days)), receiveDate: display(iso(days)), amount: request.amount, status: mode === "completed" ? "completed" : "receiving", receipt: "", terms: supplier.terms, lines: structuredClone(lines), ...owner("warehouse_manager") });
-      const receipt = add("receipts", { code: code("PN"), po: po.code, supplier: supplier.id, eta: po.receiveDate, status: mode === "completed" ? "completed" : "receiving", threshold: 5, owner: actors.warehouse_staff.name, createdBy: actors.warehouse_staff.id, receivedById: actors.warehouse_staff.id, confirmedById: mode === "completed" ? actors.warehouse_manager.id : null, confirmedBy: mode === "completed" ? actors.warehouse_manager.name : "", evidence: [], note: "Nhân viên kho kiểm đếm; Quản lý kho xác nhận", lines: lines.map((line) => {
+      const receipt = add("receipts", { code: code("PN"), po: po.code, supplier: supplier.id, eta: po.receiveDate, status: mode === "completed" ? "completed" : "receiving", threshold: 5, owner: actors.warehouse_staff.name, createdBy: actors.warehouse_staff.id, receivedById: actors.warehouse_staff.id, confirmedById: mode === "completed" ? actors.warehouse_manager.id : null, confirmedBy: mode === "completed" ? actors.warehouse_manager.name : "", evidence: [], note: "Nhân viên kho kiểm đếm; Thủ kho xác nhận", lines: lines.map((line) => {
         const product = productBySku(line.sku), received = mode === "over" ? line.qty - 4 : line.qty, damaged = mode === "completed" ? product.sampleDamage : mode === "over" ? 1 : 0;
         return { sku: line.sku, ordered: line.qty, received, good: received - damaged, damaged, counted: true };
       }) });
@@ -244,7 +244,7 @@
     scenario("Kế toán xác nhận cọc, Kho giữ và xuất theo hợp đồng", ["sales_staff", "accountant", "warehouse_manager", "warehouse_staff"], [payOrder.code, payContract.code, waitingPayment.id]);
     scenario("Kho xuất ngay đợt 1 đã giữ, Bán hàng theo dõi giao nhận", ["warehouse_manager", "warehouse_staff", "sales_staff"], [holdingOrder.code, holdingContract.code]);
     scenario("Duyệt mua hàng qua cả Kế toán và Giám đốc", ["warehouse_manager", "accountant", "director"], [purchasePending.request.code]);
-    scenario("Nhân viên kho kiểm đếm, Quản lý kho xác nhận nhập", ["warehouse_staff", "warehouse_manager", "accountant"], [receiptReady.receipt.code]);
+    scenario("Nhân viên kho kiểm đếm, Thủ kho xác nhận nhập", ["warehouse_staff", "warehouse_manager", "accountant"], [receiptReady.receipt.code]);
     scenario("Bán lẻ Facebook chờ xác nhận tiền và giao hàng đang vận chuyển", ["sales_staff", "accountant", "warehouse_manager"], [facebook.order.code, shipping.order.code, shipping.delivery.code]);
     scenario("Tiếp nhận đổi trả từ đơn đã giao", ["sales_staff", "warehouse_manager", "accountant"], [returned.code, completedRetail.delivery.code, completedRetail.order.code]);
     scenario("Lịch sử kinh doanh tháng 8-10: đơn bán lẻ và hai hợp đồng đã giao đủ", ["sales_staff", "sales_manager", "accountant", "warehouse_manager"], [historyContract1.code, historyContract2.code, ...historyRetails.map((entry) => entry.order.code)]);

@@ -20,3 +20,6 @@ soulwine-api/data/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Word lock files created while a document is open.
+~$*

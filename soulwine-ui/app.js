@@ -346,7 +346,8 @@ function refreshList(kind) {
     availability: () => availabilityTableHtml(filteredAvailability()),
     audit: () => auditTableHtml(filteredAudit()),
     movements: () => movementsTableHtml(filteredMovements()),
-    documents: () => documentsTableHtml(filteredDocuments())
+    documents: () => documentsTableHtml(filteredDocuments()),
+    reservations: () => reservationsTableHtml(filteredReservations())
   };
   const target = document.getElementById(`${kind}-table`);
   if (target && renderers[kind]) {
@@ -784,7 +785,7 @@ document.addEventListener("input", (event) => {
     return;
   }
   if (target.dataset.listSearch) {
-    const keys = { orders: "orderSearch", quotes: "quoteSearch", contracts: "contractSearch", customers: "customerSearch", products: "productSearch", users: "userSearch", availability: "availabilitySearch", audit: "auditSearch", movements: "movementSearch", documents: "docSearch" };
+    const keys = { orders: "orderSearch", quotes: "quoteSearch", contracts: "contractSearch", customers: "customerSearch", products: "productSearch", users: "userSearch", availability: "availabilitySearch", audit: "auditSearch", movements: "movementSearch", documents: "docSearch", reservations: "reservationSearch" };
     state.ui[keys[target.dataset.listSearch]] = target.value;
     return refreshList(target.dataset.listSearch);
   }
@@ -819,12 +820,14 @@ document.addEventListener("change", (event) => {
   if (target.hasAttribute("data-report-period")) { state.ui.reportPeriod = target.value; render(true); }
   if (target.hasAttribute("data-report-channel")) { state.ui.reportChannel = target.value; render(true); }
   if (target.hasAttribute("data-slow-moving-days")) { state.ui.slowMovingDays = Number(target.value); render(true); }
-  if (target.dataset.ordersDate) {
-    const key = target.dataset.ordersDate === "from" ? "orderDateFrom" : "orderDateTo";
-    const next = target.value, other = key === "orderDateFrom" ? state.ui.orderDateTo : state.ui.orderDateFrom;
-    if (next && other && (key === "orderDateFrom" ? next > other : other > next)) { toast("Từ ngày không được sau đến ngày.", "warning"); render(true); return; }
-    state.ui[key] = next;
-    return refreshList("orders");
+  const dateFilter = target.dataset.ordersDate ? ["orders", "orderDate", target.dataset.ordersDate] : target.dataset.movementsDate ? ["movements", "movementDate", target.dataset.movementsDate] : null;
+  if (dateFilter) {
+    const [kind, prefix, side] = dateFilter;
+    const isFrom = side === "from";
+    const next = target.value, other = state.ui[`${prefix}${isFrom ? "To" : "From"}`];
+    if (next && other && (isFrom ? next > other : other > next)) { toast("Từ ngày không được sau đến ngày.", "warning"); render(true); return; }
+    state.ui[`${prefix}${isFrom ? "From" : "To"}`] = next;
+    return refreshList(kind);
   }
   if (target.closest("#action-form") && activeDialog) { activeDialog.dirty = true; if (activeDialog.input) activeDialog.input(); }
   if (target.closest("#settings-form") && !target.dataset.syncField) { state.ui.settingsDirty = true; const note = document.getElementById("settings-save-note"); if (note) note.textContent = "Có thay đổi chưa lưu"; }

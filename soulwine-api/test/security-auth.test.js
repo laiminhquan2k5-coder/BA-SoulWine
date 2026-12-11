@@ -31,7 +31,6 @@ async function fixture(t, deliver = async () => {}) {
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const base = `http://127.0.0.1:${server.address().port}`;
-  const passwords = new Map();
   const api = async (method, route, token, body) => {
     const response = await fetch(`${base}${route}`, {
       method,
@@ -42,19 +41,12 @@ async function fixture(t, deliver = async () => {}) {
   };
   const login = async (role) => {
     const account = config.seedAccounts.find((user) => user.roleIds.includes(role));
-    const result = await api("POST", "/api/auth/login", null, { email: account.email, password: passwords.get(account.id) || config.initialPasswords[account.id] });
+    const result = await api("POST", "/api/auth/login", null, { email: account.email, password: config.initialPasswords[account.id] });
     assert.equal(result.status, 200, JSON.stringify(result.data));
     return { ...result.data, account };
   };
   const full = async (role) => {
     const result = await login(role);
-    if (result.mustChange) {
-      const password = `Changed-${result.account.id}@2026`;
-      const changed = await api("POST", "/api/auth/change-password", result.token, { currentPassword: config.initialPasswords[result.account.id], newPassword: password });
-      assert.equal(changed.status, 200, JSON.stringify(changed.data));
-      assert.equal(changed.data.token, result.token);
-      passwords.set(result.account.id, password);
-    }
     const selected = await api("POST", "/api/auth/session", result.token, { role });
     assert.equal(selected.status, 200, JSON.stringify(selected.data));
     assert.equal(selected.data.token, result.token);
@@ -67,7 +59,7 @@ async function fixture(t, deliver = async () => {}) {
   return { store, api, login, full, seed, sent, allowResend };
 }
 
-test("bearer tokens are hashed at rest and normal sessions cannot directly change passwords", async (t) => {
+test("bearer tokens are hashed at rest and sessions stay independent until logout", async (t) => {
   const f = await fixture(t);
   const token = await f.full("director");
   assert.equal(f.store.find("sessions", token), null);
@@ -77,9 +69,6 @@ test("bearer tokens are hashed at rest and normal sessions cannot directly chang
   assert.ok(!JSON.stringify(f.store.state).includes(token));
   assert.ok(!JSON.stringify(f.store.journal).includes(token));
   const second = await f.login("director");
-  const changed = await f.api("POST", "/api/auth/change-password", token, { currentPassword: "Changed-U-001@2026", newPassword: "SecondChange123" });
-  assert.equal(changed.status, 403);
-  assert.equal(changed.data.code, "password_reset_required");
   assert.equal((await f.api("GET", "/api/stock", second.token)).status, 200);
   assert.equal((await f.api("POST", "/api/auth/logout", token)).status, 200);
   assert.equal((await f.api("GET", "/api/stock", token)).status, 401);
@@ -208,17 +197,13 @@ test("new OTP issuance invalidates earlier codes and reset consumes all challeng
   assert.equal((await f.api("POST", "/api/auth/reset-password", null, { email, code, newPassword: "ReplayPassword123" })).data.code, "otp_missing");
 });
 
-test("password changes and administrative reissue invalidate reset challenges, including old email", async (t) => {
+test("administrative reissue invalidates reset challenges, including old email", async (t) => {
   const f = await fixture(t);
   const director = await f.full("director");
   const email = config.seedAccounts[3].email;
   await f.api("POST", "/api/auth/forgot", null, { email });
-  await f.full("sales_staff");
-  assert.ok(f.store.list("outbox").filter((entry) => entry.email === email).every((entry) => entry.consumedAt));
-  f.allowResend(email);
-  await f.api("POST", "/api/auth/forgot", null, { email });
-  assert.equal(f.sent.length, 2);
-  const reissued = await f.api("POST", "/api/users/U-004/password", director, { password: "ReissuedPassword123", email: "replacement@example.com", mustChange: true });
+  assert.equal(f.sent.length, 1);
+  const reissued = await f.api("POST", "/api/users/U-004/password", director, { password: "ReissuedPassword123", email: "replacement@example.com" });
   assert.equal(reissued.status, 200);
   assert.equal(f.store.find("users", "U-004").email, "replacement@example.com");
   assert.equal(f.store.find("credentials", "U-004").email, "replacement@example.com");

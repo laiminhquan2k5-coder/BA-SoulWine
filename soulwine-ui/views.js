@@ -82,8 +82,13 @@ function viewAvailability() {
   </div>`;
 }
 
-function viewReservations() {
-  const rows = state.reservations.map((reservation) => ({
+function filteredReservations() {
+  const search = (state.ui.reservationSearch || "").trim().toLocaleLowerCase("vi");
+  return state.reservations.filter((reservation) => !search || `${reservation.order} ${reservation.id} ${customerName(reservation.customerId)} ${reservation.sku} ${productName(reservation.sku)}`.toLocaleLowerCase("vi").includes(search));
+}
+
+function reservationsTableHtml(list) {
+  const rows = list.map((reservation) => ({
     cells: [
       `<span class="strong">${escapeHtml(reservation.order)}</span><div class="cell-sub">${escapeHtml(reservation.id)}</div>`,
       `<span>${escapeHtml(customerName(reservation.customerId))}</span>`,
@@ -92,9 +97,22 @@ function viewReservations() {
       `<span>${escapeHtml(reservation.since)}</span>`,
       `<span class="muted">${reservation.expiry ? escapeHtml(reservation.expiry) : "Chưa xác nhận thời hạn"}</span>`,
       statusChip(reservation.status),
-      `<button class="btn btn-ghost btn-sm" data-action="release-reservation" data-id="${escapeHtml(reservation.id)}" ${reservation.status !== "holding" ? "disabled" : ""}>${icon("refresh")} Nhả giữ</button>`
+      `<button class="btn btn-ghost btn-sm" data-action="release-reservation" data-id="${escapeHtml(reservation.id)}" ${reservation.status !== "holding" ? "disabled" : ""}>${icon("refresh")} Giải phóng hàng giữ</button>`
     ]
   }));
+  return dataTable([
+    { label: "Đơn hàng" },
+    { label: "Khách hàng" },
+    { label: "Sản phẩm" },
+    { label: "Số lượng", align: "num" },
+    { label: "Từ ngày" },
+    { label: "Hạn giữ" },
+    { label: "Trạng thái" },
+    { label: "", align: "num" }
+  ], rows, { minWidth: 1040 });
+}
+
+function viewReservations() {
   const total = state.reservations.filter((reservation) => reservation.status === "holding").reduce((sum, reservation) => sum + reservation.qty, 0);
   return `${pageHead({
     title: "Giữ hàng",
@@ -102,22 +120,13 @@ function viewReservations() {
     actions: `<button class="btn btn-secondary" data-action="export-reservations">${icon("download")} Xuất danh sách</button>
       <button class="btn btn-primary" data-action="open-reserve">${icon("lock")} Tạo giữ hàng</button>`
   })}
-  <div class="banner info mb-16">${icon("shield")}<div><strong>Chỉ giữ hàng sau khi có cọc hoặc thanh toán đủ.</strong> Hết thời hạn chỉ là nhắc việc; nhả giữ luôn cần Quản lý kho xác nhận kèm lý do.</div></div>
+  <div class="banner info mb-16">${icon("shield")}<div><strong>Chỉ giữ hàng sau khi có cọc hoặc thanh toán đủ.</strong> Hết thời hạn chỉ là nhắc việc; giải phóng hàng giữ luôn cần Thủ kho xác nhận kèm lý do.</div></div>
   <div class="card">
     <div class="table-toolbar">
-      <div class="toolbar-left"><span class="strong">${state.reservations.filter((reservation) => reservation.status === "holding").length} bản ghi đang giữ</span><span class="muted small">Tổng ${num(total)} đơn vị</span></div>
+      <div class="toolbar-left"><div class="search-box">${icon("search")}<input type="search" placeholder="Tìm đơn, khách hàng, sản phẩm…" value="${escapeHtml(state.ui.reservationSearch || "")}" data-list-search="reservations" data-list-target="reservations-table"></div><span class="strong">${state.reservations.filter((reservation) => reservation.status === "holding").length} bản ghi đang giữ</span><span class="muted small">Tổng ${num(total)} đơn vị</span></div>
       <div class="toolbar-right"><a class="link-btn" href="#/movements">Xem thẻ kho</a></div>
     </div>
-    ${dataTable([
-      { label: "Đơn hàng" },
-      { label: "Khách hàng" },
-      { label: "Sản phẩm" },
-      { label: "Số lượng", align: "num" },
-      { label: "Từ ngày" },
-      { label: "Hạn giữ" },
-      { label: "Trạng thái" },
-      { label: "", align: "num" }
-    ], rows, { minWidth: 1040 })}
+    <div id="reservations-table">${reservationsTableHtml(filteredReservations())}</div>
     <div class="table-footer"><span>Hàng đang giữ không làm tăng/giảm tồn vật lý; chỉ làm giảm tồn khả dụng.</span><span>0 đơn giữ vượt tồn</span></div>
   </div>`;
 }
@@ -125,6 +134,7 @@ function viewReservations() {
 function arStatusKey(record) {
   if (record.remaining <= 0) return "paid";
   if (record.status === "overdue") return "overdue";
+  if (record.kind === "Hợp đồng" && contractByCode(record.id)?.scheme === "50/50" && record.paid >= Math.ceil(record.total / 2)) return "deposit";
   if (record.paid > 0) return "partial";
   return "unpaid";
 }
@@ -140,6 +150,7 @@ function viewPayments() {
   const tabs = [
     { value: "all", label: "Tất cả", count: ar.length },
     { value: "unpaid", label: "Chưa thanh toán", count: ar.filter((record) => arStatusKey(record) === "unpaid").length },
+    { value: "deposit", label: "Đã cọc", count: ar.filter((record) => arStatusKey(record) === "deposit").length },
     { value: "partial", label: "Một phần", count: ar.filter((record) => arStatusKey(record) === "partial").length },
     { value: "paid", label: "Đã thu đủ", count: ar.filter((record) => arStatusKey(record) === "paid").length },
     { value: "overdue", label: "Quá hạn", count: ar.filter((record) => arStatusKey(record) === "overdue").length }
@@ -366,7 +377,7 @@ function receiptAssessment(receipt) {
   if (!receipt.source && receiptThreshold(receipt) === null) return '<div class="banner warning">Chưa thiết lập ngưỡng sai lệch tiếp nhận.<a class="banner-link" href="#/settings">Mở cấu hình</a></div>';
   if (!receipt.evidence.length) return '<div class="banner warning">Đính kèm phiếu giao hoặc biên bản kiểm đếm trước khi xác nhận kết quả.</div>';
   if (receipt.source) return `<div class="banner info"><strong>Kết quả đối chiếu chứng từ:</strong> ${escapeHtml(receipt.note)}</div>`;
-  return receiptOverThreshold(receipt) ? '<div class="banner danger">Có dòng vượt ngưỡng sai lệch. Trả lô, yêu cầu giao lại; không xác nhận hàng đạt vào kho.</div>' : '<div class="banner success">Kết quả trong ngưỡng tiếp nhận. Quản lý kho kiểm tra chứng từ trước khi ghi nhập.</div>';
+  return receiptOverThreshold(receipt) ? '<div class="banner danger">Có dòng vượt ngưỡng sai lệch. Trả lô, yêu cầu giao lại; không xác nhận hàng đạt vào kho.</div>' : '<div class="banner success">Kết quả trong ngưỡng tiếp nhận. Thủ kho kiểm tra chứng từ trước khi ghi nhập.</div>';
 }
 
 function viewReceipts() {
@@ -1257,7 +1268,8 @@ function viewReturns() {
 function filteredDocuments() {
   const filter = state.ui.docFilter;
   const search = (state.ui.docSearch || "").trim().toLowerCase();
-  return state.documents.filter((document) => (filter === "all" || document.type === filter) && (!search || `${document.code} ${document.type} ${document.record} ${document.owner} ${document.date}`.toLowerCase().includes(search)));
+  const customerOf = (record) => customerName((orderByCode(record) || contractByCode(record))?.customerId);
+  return state.documents.filter((document) => (filter === "all" || document.type === filter) && (!search || `${document.code} ${document.type} ${document.record} ${customerOf(document.record)} ${document.owner} ${document.date}`.toLowerCase().includes(search)));
 }
 
 function documentsTableHtml(list) {
@@ -1284,7 +1296,7 @@ function documentsTableHtml(list) {
 
 function viewDocuments() {
   const filter = state.ui.docFilter;
-  const types = ["all", "Hợp đồng", "Báo giá", "Phiếu thu", "Phiếu xuất kho", "Hóa đơn", "Phiếu nhập kho"];
+  const types = ["all", "Hợp đồng", "Báo giá", "Phiếu thu", "Phiếu xuất kho", "Biên bản giao nhận", "Hóa đơn", "Phiếu nhập kho"];
   const list = filteredDocuments();
   return `${pageHead({
     title: "Chứng từ",
@@ -1294,7 +1306,7 @@ function viewDocuments() {
   <div class="card">
     <div class="table-toolbar">
       <div class="toolbar-left">${filterTabs("docFilter", types.map((type) => ({ value: type, label: type === "all" ? "Tất cả" : type, count: type === "all" ? state.documents.length : state.documents.filter((document) => document.type === type).length })), filter)}</div>
-      <div class="toolbar-right"><div class="search-box">${icon("search")}<input type="search" placeholder="Tìm mã, liên kết, người tạo, ngày lập…" value="${escapeHtml(state.ui.docSearch || "")}" data-list-search="documents" data-list-target="documents-table"></div><span class="muted small">${list.length} chứng từ</span></div>
+      <div class="toolbar-right"><div class="search-box">${icon("search")}<input type="search" placeholder="Tìm mã, liên kết, khách hàng, ngày lập…" value="${escapeHtml(state.ui.docSearch || "")}" data-list-search="documents" data-list-target="documents-table"></div><span class="muted small">${list.length} chứng từ</span></div>
     </div>
     <div id="documents-table">${documentsTableHtml(list)}</div>
     <div class="table-footer"><span>Hóa đơn chỉ lưu thông tin và tệp đã phát hành.</span><span>Không tích hợp phát hành trực tiếp</span></div>
@@ -1362,6 +1374,7 @@ function movementsTableHtml(list) {
 function filteredMovements() {
   const search = state.ui.movementSearch.trim().toLowerCase();
   const type = state.ui.movementType;
+  const from = state.ui.movementDateFrom || "", to = state.ui.movementDateTo || "";
   return state.movements.filter((movement) => {
     const typeMatch = type === "all"
       || (type === "in" && movement.type === "Nhập kho")
@@ -1369,7 +1382,8 @@ function filteredMovements() {
       || (type === "hold" && movement.type === "Giữ hàng")
       || (type === "adjust" && movement.type === "Điều chỉnh tồn");
     const haystack = `${movement.sku} ${productName(movement.sku)} ${movement.ref} ${movement.user}`.toLowerCase();
-    return typeMatch && (!search || haystack.includes(search));
+    const day = isoDate(String(movement.time).slice(0, 10));
+    return typeMatch && (!search || haystack.includes(search)) && (!from || day >= from) && (!to || day <= to);
   });
 }
 
@@ -1394,7 +1408,7 @@ function viewMovements() {
         <div class="search-box">${icon("search")}<input type="search" placeholder="Tìm SKU, sản phẩm, chứng từ…" value="${escapeHtml(state.ui.movementSearch)}" data-list-search="movements" data-list-target="movements-table"></div>
         ${filterTabs("movementType", tabs, state.ui.movementType)}
       </div>
-      <div class="toolbar-right"><span class="muted small">${list.length} bản ghi</span></div>
+      <div class="toolbar-right"><input type="date" data-movements-date="from" value="${escapeHtml(state.ui.movementDateFrom || "")}" aria-label="Từ ngày"><input type="date" data-movements-date="to" value="${escapeHtml(state.ui.movementDateTo || "")}" aria-label="Đến ngày"><span class="muted small">${list.length} bản ghi</span></div>
     </div>
     <div id="movements-table">${movementsTableHtml(list)}</div>
     <div class="table-footer"><span>Hiển thị <strong>${list.length}</strong> / ${state.movements.length} giao dịch</span><span>Không sửa/xóa nhật ký biến động</span></div>
@@ -1444,7 +1458,7 @@ function viewAccounts() {
     subtitle: "Thông tin liên hệ, vai trò, tài khoản đăng nhập và tình trạng truy cập.",
     actions: `<button class="btn btn-primary" data-action="new-user">${icon("plus")} Thêm nhân sự</button>`
   })}
-  <div class="banner info mb-16">${icon("shield")}<div><strong>Giám đốc cấp mật khẩu ban đầu và cấp lại khi cần.</strong> Nhân sự đổi mật khẩu ở lần đăng nhập đầu. Khôi phục mật khẩu trên thiết bị này không gửi thư điện tử. Tài khoản tạm khóa sau ${MAX_FAILED_LOGINS} lần nhập sai.</div></div>
+  <div class="banner info mb-16">${icon("shield")}<div><strong>Giám đốc cấp mật khẩu ban đầu và cấp lại khi cần.</strong> Khôi phục mật khẩu trên thiết bị này không gửi thư điện tử. Tài khoản tạm khóa sau ${MAX_FAILED_LOGINS} lần nhập sai.</div></div>
   <div class="card">
     <div class="table-toolbar">
       <div class="toolbar-left">

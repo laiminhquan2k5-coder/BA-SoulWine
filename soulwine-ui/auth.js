@@ -11,7 +11,7 @@ const INITIAL_ACCOUNTS = {
   "U-005": { email: "ngan.pham@soulwine.vn", password: "SW-Kho@2026" },
   [WAREHOUSE_DEMO_ACCOUNT.id]: { email: WAREHOUSE_DEMO_ACCOUNT.email, password: "SW-ThuKho@2026" }
 };
-const loginFlow = { mode: "login", email: "", userId: "", error: "", notice: "", otp: null, initialPassword: "", newPassword: "" };
+const loginFlow = { mode: "login", email: "", userId: "", error: "", notice: "", otp: null, password: "" };
 let otpTimer = null;
 let authBootError = "";
 
@@ -36,13 +36,13 @@ function passwordPolicyError(password) {
 function credentialByUserId(id) { return state.credentials.find((item) => item.userId === id); }
 function credentialByEmail(email) { return state.credentials.find((item) => item.email.toLowerCase() === String(email).trim().toLowerCase()); }
 
-async function makeCredential(userId, email, password, mustChange) {
+async function makeCredential(userId, email, password) {
   const salt = randomToken();
-  return { userId, email: String(email).trim().toLowerCase(), salt, hash: await hashPassword(password, salt), mustChange: !!mustChange, failedAttempts: 0, locked: false, lockUntil: null, pending: false, updatedAt: new Date().toISOString() };
+  return { userId, email: String(email).trim().toLowerCase(), salt, hash: await hashPassword(password, salt), failedAttempts: 0, locked: false, lockUntil: null, pending: false, updatedAt: new Date().toISOString() };
 }
 
-async function writeCredential(userId, email, password, mustChange) {
-  const entry = await makeCredential(userId, email, password, mustChange);
+async function writeCredential(userId, email, password) {
+  const entry = await makeCredential(userId, email, password);
   const existing = credentialByUserId(userId);
   if (existing) Object.assign(existing, entry);
   else state.credentials.push(entry);
@@ -57,7 +57,7 @@ async function splitLegacyWarehouseAccount(data, retainedCredential) {
   const hasManager = data.users.some((user) => user !== director && user.status === "user_active" && user.roleIds.includes("warehouse_manager") && !user.roleIds.includes("director") && credentials.some((entry) => entry.userId === user.id && !entry.pending && entry.hash));
   if (!hasManager) {
     if (data.users.some((user) => user.id === id || user.email?.toLowerCase() === email) || credentials.some((entry) => entry.userId === id || entry.email?.toLowerCase() === email)) return false;
-    const credential = retainedCredential?.userId === id && retainedCredential.email === email ? structuredClone(retainedCredential) : await makeCredential(id, email, INITIAL_ACCOUNTS[id].password, true);
+    const credential = retainedCredential?.userId === id && retainedCredential.email === email ? structuredClone(retainedCredential) : await makeCredential(id, email, INITIAL_ACCOUNTS[id].password);
     data.users.push(structuredClone(WAREHOUSE_DEMO_ACCOUNT));
     credentials.push(credential);
     data.credentials = credentials;
@@ -86,10 +86,10 @@ async function ensureSeedCredentials() {
       if (preset && (user.id !== WAREHOUSE_DEMO_ACCOUNT.id || user.email === preset.email)) {
         const email = user.email || preset.email;
         if (!user.email) user.email = email;
-        await writeCredential(user.id, email, preset.password, true);
+        await writeCredential(user.id, email, preset.password);
       } else {
         const slug = user.name.toLocaleLowerCase("vi").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/[^a-z0-9]+/g, ".").replace(/^\.|\.$/g, "");
-        state.credentials.push({ userId: user.id, email: `${slug}@soulwine.vn`, salt: "", hash: "", mustChange: true, failedAttempts: 0, locked: false, lockUntil: null, pending: true, updatedAt: new Date().toISOString() });
+        state.credentials.push({ userId: user.id, email: `${slug}@soulwine.vn`, salt: "", hash: "", failedAttempts: 0, locked: false, lockUntil: null, pending: true, updatedAt: new Date().toISOString() });
       }
     }
   }
@@ -103,7 +103,6 @@ function loginStatusChip(user) {
   if (!credential) return statusChip("draft", "Chưa có hồ sơ đăng nhập");
   if (credential.pending) return statusChip("draft", "Chưa đặt mật khẩu");
   if (credential.locked) return statusChip("user_locked", "Tạm khóa đăng nhập");
-  if (credential.mustChange) return statusChip("pending", "Chờ đổi mật khẩu đầu tiên");
   return statusChip("user_active", "Đã kích hoạt");
 }
 
@@ -127,8 +126,7 @@ function resetLoginFlow() {
   loginFlow.error = "";
   loginFlow.notice = "";
   loginFlow.otp = null;
-  loginFlow.initialPassword = "";
-  loginFlow.newPassword = "";
+  loginFlow.password = "";
 }
 
 function loginBrandPanel() {
@@ -155,18 +153,6 @@ function renderLoginScreen() {
       <div class="field"><label for="login-password">Mật khẩu</label><div class="input-affix"><input class="input" id="login-password" name="password" type="password" autocomplete="current-password" required><button type="button" class="password-toggle" data-toggle-password="login-password" aria-label="Hiện hoặc ẩn mật khẩu">${icon("eye")}</button></div></div>
       <button class="btn btn-primary btn-block mt-16" type="submit">${icon("logout")} Đăng nhập</button>
       <div class="login-row"><button class="link-btn" type="button" data-auth-mode="forgot">Quên mật khẩu?</button></div>
-    </form>`;
-  } else if (loginFlow.mode === "must-change") {
-    card = `<form class="login-card" id="must-change-form" novalidate>
-      <span class="eyebrow">BẢO MẬT TÀI KHOẢN</span>
-      <h2>Đổi mật khẩu lần đầu</h2>
-      <p class="muted">Mật khẩu hiện tại do Giám đốc cấp chỉ dùng để đăng nhập. Đặt mật khẩu riêng để tiếp tục.</p>
-      ${feedback}
-      ${passwordField("password", "Mật khẩu mới", 'autocomplete="new-password"')}
-      <div class="field"><label for="form-confirm">Nhập lại mật khẩu mới</label><input class="input" id="form-confirm" name="confirm" type="password" autocomplete="new-password" required></div>
-      <div class="hint">Từ 8 đến 64 ký tự, gồm chữ cái và chữ số, không chứa khoảng trắng.</div>
-      <button class="btn btn-primary btn-block mt-16" type="submit">${icon("check")} Đặt mật khẩu và tiếp tục</button>
-      <div class="login-row"><button class="link-btn" type="button" data-auth-mode="login">Hủy và quay lại đăng nhập</button></div>
     </form>`;
   } else if (loginFlow.mode === "role") {
     const user = state.users.find((item) => item.id === loginFlow.userId);
@@ -240,14 +226,13 @@ function proceedToWorkspace() {
 function finishLogin(role) {
   const userId = loginFlow.userId;
   const email = loginFlow.email;
-  const initialPassword = loginFlow.initialPassword;
-  const newPassword = loginFlow.newPassword;
+  const password = loginFlow.password;
   resetLoginFlow();
-  serverSync.sessionLogin = { email, apiPassword: initialPassword, newPassword, role };
+  serverSync.sessionLogin = { email, apiPassword: password, role };
   enterWorkspace(userId, role);
   addAudit("Đăng nhập hệ thống", email, `Vai trò: ${ROLES[role].label}`);
   toast(`Xin chào ${currentUser().name}.`, "info");
-  serverSyncFinishLogin(email, initialPassword, newPassword, role);
+  serverSyncFinishLogin(email, password, role);
 }
 
 async function attemptLogin(form) {
@@ -281,33 +266,17 @@ async function attemptLogin(form) {
   persistWorkspace();
   loginFlow.email = credential.email;
   loginFlow.userId = credential.userId;
-  loginFlow.initialPassword = password;
+  loginFlow.password = password;
   state.activeUserId = user.id;
-  if (credential.mustChange) { loginFlow.mode = "must-change"; loginFlow.error = ""; loginFlow.notice = ""; return renderLoginScreen(); }
   proceedToWorkspace();
 }
 
 async function applyNewPassword(credential, password, auditLabel) {
-  await writeCredential(credential.userId, credential.email, password, false);
+  await writeCredential(credential.userId, credential.email, password);
   const updated = credentialByUserId(credential.userId);
   updated.pending = false;
   persistWorkspace();
   addAudit(auditLabel, updated.email, "Mật khẩu đã được cập nhật");
-}
-
-async function submitMustChange(form) {
-  const credential = credentialByUserId(loginFlow.userId);
-  const password = form.password.value;
-  const confirm = form.confirm.value;
-  const policy = passwordPolicyError(password);
-  if (policy) return authError(policy);
-  if (password !== confirm) return authError("Mật khẩu nhập lại chưa khớp.");
-  if (await hashPassword(password, credential.salt) === credential.hash) return authError("Mật khẩu mới phải khác mật khẩu hiện tại.");
-  await applyNewPassword(credential, password, "Đổi mật khẩu lần đầu");
-  loginFlow.newPassword = password;
-  loginFlow.error = "";
-  loginFlow.notice = "";
-  proceedToWorkspace();
 }
 
 function issueDemoOtp(email) {
@@ -365,7 +334,6 @@ async function submitResetPassword(form) {
   if (!credential) { loginFlow.mode = "forgot"; loginFlow.otp = null; return authError("Tài khoản không còn tồn tại. Bắt đầu lại."); }
   await applyNewPassword(credential, password, "Khôi phục mật khẩu demo");
   const updated = credentialByUserId(credential.userId);
-  updated.mustChange = false;
   updated.failedAttempts = 0;
   updated.locked = false;
   updated.lockUntil = null;
@@ -382,14 +350,14 @@ function showResetPasswordForm(userId) {
   const user = state.users.find((item) => item.id === userId);
   if (!user) return;
   const credential = credentialByUserId(userId);
-  showForm(`Cấp lại mật khẩu · ${user.name}`, `<div class="form-grid">${inputField("email", "Email đăng nhập", "email", credential?.email || user.email || "", "required")}${inputField("password", "Mật khẩu ban đầu mới", "password", "", "required minlength=8 maxlength=64 autocomplete=new-password")}${inputField("confirm", "Nhập lại mật khẩu", "password", "", "required autocomplete=new-password")}</div><label class="checkline mt-12"><input type="checkbox" name="mustChange" checked> Yêu cầu nhân sự đổi mật khẩu ở lần đăng nhập đầu tiên</label><p class="hint mt-12">Mật khẩu mới mở khóa đăng nhập và thay mọi mật khẩu cũ. Chỉ chia sẻ trực tiếp với nhân sự liên quan.</p>`, async (data) => {
+  showForm(`Cấp lại mật khẩu · ${user.name}`, `<div class="form-grid">${inputField("email", "Email đăng nhập", "email", credential?.email || user.email || "", "required")}${inputField("password", "Mật khẩu ban đầu mới", "password", "", "required minlength=8 maxlength=64 autocomplete=new-password")}${inputField("confirm", "Nhập lại mật khẩu", "password", "", "required autocomplete=new-password")}</div><p class="hint mt-12">Mật khẩu mới mở khóa đăng nhập và thay mọi mật khẩu cũ. Chỉ chia sẻ trực tiếp với nhân sự liên quan.</p>`, async (data) => {
     const email = data.get("email").trim().toLowerCase();
     const conflict = credentialByEmail(email);
     if (conflict && conflict.userId !== userId) return formError("Email đã thuộc tài khoản khác.");
     const policy = passwordPolicyError(data.get("password"));
     if (policy) return formError(policy);
     if (data.get("password") !== data.get("confirm")) return formError("Mật khẩu nhập lại chưa khớp.");
-    await writeCredential(userId, email, data.get("password"), data.has("mustChange"));
+    await writeCredential(userId, email, data.get("password"));
     if (!user.email) user.email = email;
     persistWorkspace();
     addAudit("Cấp lại mật khẩu", email, user.name);
@@ -412,17 +380,16 @@ function unlockLoginAccount(userId) {
   });
 }
 
-async function createUserCredential(userId, email, password, mustChange) {
-  await writeCredential(userId, email, password, mustChange);
+async function createUserCredential(userId, email, password) {
+  await writeCredential(userId, email, password);
   persistWorkspace();
 }
 
 document.addEventListener("submit", async (event) => {
   const form = event.target;
-  if (!["login-form", "must-change-form", "forgot-form", "forgot-otp-form", "forgot-reset-form", "role-form"].includes(form.id)) return;
+  if (!["login-form", "forgot-form", "forgot-otp-form", "forgot-reset-form", "role-form"].includes(form.id)) return;
   event.preventDefault();
   if (form.id === "login-form") return attemptLogin(form);
-  if (form.id === "must-change-form") return submitMustChange(form);
   if (form.id === "forgot-form") return startForgotPassword(form);
   if (form.id === "forgot-otp-form") return verifyOtp(form);
   if (form.id === "forgot-reset-form") return submitResetPassword(form);

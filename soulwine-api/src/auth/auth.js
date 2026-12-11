@@ -45,10 +45,6 @@ function invalidateOtps(tx, email) {
 
 export function requireFullSession(ctx) {
   const session = requireSession(ctx);
-  if (session.scope !== "full") {
-    if (session.scope === "password-change") throw new ApiError(403, "must_change_password", "Cần đổi mật khẩu lần đầu trước khi sử dụng.");
-    unauthorized();
-  }
   if (!session.role) throw new ApiError(403, "role_required", "Chọn vai trò làm việc trước khi tiếp tục.", { roles: ctx.user.roleIds });
   return session;
 }
@@ -112,7 +108,6 @@ export function login(store, ctx, body) {
       token: hashToken(token),
       userId: user.id,
       role: user.roleIds.length === 1 ? user.roleIds[0] : null,
-      scope: credential.mustChange ? "password-change" : "full",
       createdAt: now.toISOString(),
       expiresAt: new Date(now.getTime() + config.sessionTtlMinutes * 60000).toISOString(),
       revokedAt: null,
@@ -125,9 +120,7 @@ export function login(store, ctx, body) {
   const { user, credential } = result;
   return {
     token: sessionToken,
-    scope: credential.mustChange ? "password-change" : "full",
-    mustChange: credential.mustChange,
-    selectRole: !credential.mustChange && user.roleIds.length > 1,
+    selectRole: user.roleIds.length > 1,
     role: user.roleIds.length === 1 ? user.roleIds[0] : null,
     expiresAt: store.find("sessions", hashToken(sessionToken)).expiresAt,
     user: { id: user.id, name: user.name, email: credential.email, roleIds: user.roleIds, dept: user.dept }
@@ -143,38 +136,7 @@ export function selectRole(store, ctx, body) {
     record.role = role;
     tx.note(`${ctx.user.name} chọn vai trò làm việc: ${ROLES[role]}.`);
   });
-  return { token: responseToken(ctx), role, scope: session.scope, user: publicUser(store, session.userId) };
-}
-
-export function changePassword(store, ctx, body) {
-  const session = requireSession(ctx);
-  if (session.scope !== "password-change") forbidden("password_reset_required", "Dùng chức năng Quên mật khẩu để đặt lại mật khẩu.");
-  const current = String(body.currentPassword || "");
-  const next = String(body.newPassword || "");
-  const confirm = String(body.confirm || next);
-  const policy = passwordPolicyError(next);
-  if (policy) badRequest("weak_password", policy);
-  if (next !== confirm) badRequest("mismatch", "Mật khẩu nhập lại chưa khớp.");
-  store.transact({ actor: ctx.actor, action: "auth.change_password", requestId: ctx.requestId, method: ctx.method, route: "auth/change-password", ip: ctx.ip, userAgent: ctx.userAgent }, (tx) => {
-    const credential = tx.find("credentials", session.userId);
-    if (!credential.mustChange) forbidden("password_reset_required", "Dùng chức năng Quên mật khẩu để đặt lại mật khẩu.");
-    if (!verifyPassword(current, credential.salt, credential.hash)) {
-      tx.note(`${ctx.user.name} đổi mật khẩu thất bại: mật khẩu hiện tại chưa đúng.`);
-      badRequest("wrong_current", "Mật khẩu hiện tại chưa đúng.");
-    }
-    if (verifyPassword(next, credential.salt, credential.hash)) badRequest("same_password", "Mật khẩu mới phải khác mật khẩu hiện tại.");
-    const { salt, hash } = hashPassword(next);
-    credential.salt = salt;
-    credential.hash = hash;
-    credential.mustChange = false;
-    credential.updatedAt = new Date().toISOString();
-    invalidateOtps(tx, credential.email);
-    tx.list("sessions").forEach((item) => { if (item.userId === session.userId && item.token !== session.token) item.revokedAt = new Date().toISOString(); });
-    const record = tx.find("sessions", session.token);
-    record.scope = "full";
-    tx.note(`${ctx.user.name} đổi mật khẩu thành công; các phiên khác đã bị thu hồi.`);
-  });
-  return { token: responseToken(ctx), scope: "full", user: publicUser(store, session.userId) };
+  return { token: responseToken(ctx), role, user: publicUser(store, session.userId) };
 }
 
 function requireRecoveryMailer(recoveryMailer) {
@@ -275,7 +237,6 @@ export function resetPassword(store, ctx, body, recoveryMailer) {
     const { salt, hash } = hashPassword(next);
     credential.salt = salt;
     credential.hash = hash;
-    credential.mustChange = false;
     credential.failedAttempts = 0;
     credential.locked = false;
     credential.lockUntil = null;
@@ -313,8 +274,6 @@ export function reissuePassword(store, ctx, targetUserId, body) {
   const target = store.find("users", targetUserId);
   if (!target) throw new ApiError(404, "not_found", "Không tìm thấy hồ sơ nhân sự.");
   if (email && store.list("credentials").some((credential) => credential.email === email && credential.userId !== targetUserId)) conflict("email_taken", "Email đã thuộc tài khoản khác.");
-  if (body.mustChange !== undefined && typeof body.mustChange !== "boolean") badRequest("invalid_input", "mustChange phải là true hoặc false.");
-  const mustChange = body.mustChange === undefined ? true : body.mustChange;
   let tokenPair = null;
   store.transact({ actor: ctx.actor, action: "credentials.reissue", requestId: ctx.requestId, method: ctx.method, route: `users/${targetUserId}/password`, ip: ctx.ip, userAgent: ctx.userAgent }, (tx) => {
     const credential = tx.find("credentials", targetUserId);
@@ -324,7 +283,6 @@ export function reissuePassword(store, ctx, targetUserId, body) {
     if (credential) {
       credential.salt = tokenPair.salt;
       credential.hash = tokenPair.hash;
-      credential.mustChange = mustChange;
       credential.failedAttempts = 0;
       credential.locked = false;
       credential.lockUntil = null;
@@ -333,13 +291,13 @@ export function reissuePassword(store, ctx, targetUserId, body) {
       if (email) credential.email = email;
     } else {
       if (!email) badRequest("invalid_input", "Tài khoản chưa có email; cần nhập email đăng nhập.");
-      tx.list("credentials").push({ userId: targetUserId, email, salt: tokenPair.salt, hash: tokenPair.hash, mustChange, failedAttempts: 0, locked: false, lockUntil: null, pending: false, updatedAt: new Date().toISOString() });
+      tx.list("credentials").push({ userId: targetUserId, email, salt: tokenPair.salt, hash: tokenPair.hash, failedAttempts: 0, locked: false, lockUntil: null, pending: false, updatedAt: new Date().toISOString() });
     }
     if (email) tx.find("users", targetUserId).email = email;
     tx.list("sessions").forEach((item) => { if (item.userId === targetUserId) item.revokedAt = new Date().toISOString(); });
     tx.note(`${ctx.actor.name} cấp lại mật khẩu ban đầu cho ${target.name}.`);
   });
-  return { message: "Đã cấp lại mật khẩu. Chuyển trực tiếp cho nhân sự; không gửi qua kênh không bảo mật.", mustChange };
+  return { message: "Đã cấp lại mật khẩu. Chuyển trực tiếp cho nhân sự; không gửi qua kênh không bảo mật." };
 }
 
 export function unlockAccount(store, ctx, targetUserId) {

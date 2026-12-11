@@ -77,7 +77,7 @@ test("audit output redacts credential material, raw tokens and OTPs", (t) => {
   const store = fixture(t).open();
   store.transact(meta(), (tx) => {
     tx.list("credentials").push({ userId: "U-1", email: "user@example.test", salt: "PRIVATE_SALT", hash: "PRIVATE_HASH", password: "PRIVATE_PASSWORD" });
-    tx.list("sessions").push({ token: "PRIVATE_BEARER_TOKEN", userId: "U-1", scope: "full", role: "director" });
+    tx.list("sessions").push({ token: "PRIVATE_BEARER_TOKEN", userId: "U-1", role: "director" });
     tx.list("outbox").push({ id: "OB-1", email: "user@example.test", code: "987654", salt: "OTP_SALT", hash: "OTP_HASH" });
   });
   const log = JSON.stringify(store.journal);
@@ -178,7 +178,7 @@ test("legacy demo split keeps the director credential and history and revokes on
     state.collections.users[0].roleIds.push("warehouse_manager");
     state.collections.users = state.collections.users.filter((user) => user.id !== "U-THUKHO");
     state.collections.credentials = state.collections.credentials.filter((entry) => entry.userId !== "U-THUKHO");
-    Object.assign(state.collections.credentials[0], hashPassword("ChangedDirector2026"), { mustChange: false });
+    Object.assign(state.collections.credentials[0], hashPassword("ChangedDirector2026"));
     state.collections.sessions.push({ token: "director-session", userId: "U-001", role: "director", revokedAt: null }, { token: "old-warehouse-session", userId: "U-001", role: "warehouse_manager", revokedAt: null });
     state.collections.products.push(product("EXISTING"));
     return state;
@@ -190,7 +190,6 @@ test("legacy demo split keeps the director credential and history and revokes on
   assert.ok(verifyPassword("ChangedDirector2026", original.salt, original.hash));
   const manager = store.find("credentials", "U-THUKHO");
   assert.deepEqual(store.find("users", manager.userId).roleIds, ["warehouse_manager"]);
-  assert.equal(manager.mustChange, true);
   assert.ok(verifyPassword(config.initialPasswords[manager.userId], manager.salt, manager.hash));
   assert.ok(store.find("sessions", "old-warehouse-session").revokedAt);
   assert.equal(store.find("sessions", "director-session").revokedAt, null);

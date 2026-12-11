@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="US_6_2_2_Definitions" targetNamespace="https://soulwine.vn/bpmn">
+<bpmn:collaboration id="US_6_2_2_Collaboration"><bpmn:participant id="US_6_2_2_Pool" name="SoulWine" processRef="US_6_2_2"/></bpmn:collaboration>
+<bpmn:process id="US_6_2_2" name="6.2.2 Lọc và kiểm tra nguyên nhân các mã hàng có chênh lệch" isExecutable="false">
+<bpmn:documentation>Kết quả chỉ chứa mã chênh lệch khác 0, kèm số thực đếm và số hệ thống. Link chỉ mở lịch sử của đúng SKU trong quyền.</bpmn:documentation>
+<bpmn:laneSet id="US_6_2_2_LaneSet"><bpmn:lane id="US_6_2_2_LaneT" name="Thủ kho"><bpmn:flowNodeRef>US_6_2_2_NA</bpmn:flowNodeRef><bpmn:flowNodeRef>US_6_2_2_N1</bpmn:flowNodeRef><bpmn:flowNodeRef>US_6_2_2_N5</bpmn:flowNodeRef><bpmn:flowNodeRef>US_6_2_2_N6</bpmn:flowNodeRef></bpmn:lane><bpmn:lane id="US_6_2_2_LaneS" name="Hệ thống"><bpmn:flowNodeRef>US_6_2_2_N2</bpmn:flowNodeRef><bpmn:flowNodeRef>US_6_2_2_N3</bpmn:flowNodeRef><bpmn:flowNodeRef>US_6_2_2_N4</bpmn:flowNodeRef><bpmn:flowNodeRef>US_6_2_2_NE</bpmn:flowNodeRef></bpmn:lane></bpmn:laneSet>
+<bpmn:startEvent id="US_6_2_2_NA" name="Bắt đầu"><bpmn:outgoing>US_6_2_2_F1</bpmn:outgoing></bpmn:startEvent>
+<bpmn:userTask id="US_6_2_2_N1" name="Bật bộ lọc “Chỉ xem mã lệch”"><bpmn:incoming>US_6_2_2_F1</bpmn:incoming><bpmn:outgoing>US_6_2_2_F2</bpmn:outgoing></bpmn:userTask>
+<bpmn:exclusiveGateway id="US_6_2_2_N2" name="Có chênh lệch khác 0?" gatewayDirection="Diverging"><bpmn:incoming>US_6_2_2_F2</bpmn:incoming><bpmn:outgoing>US_6_2_2_F3</bpmn:outgoing><bpmn:outgoing>US_6_2_2_F4</bpmn:outgoing></bpmn:exclusiveGateway>
+<bpmn:serviceTask id="US_6_2_2_N3" name="Báo không có chênh lệch"><bpmn:incoming>US_6_2_2_F4</bpmn:incoming><bpmn:outgoing>US_6_2_2_F5</bpmn:outgoing></bpmn:serviceTask>
+<bpmn:serviceTask id="US_6_2_2_N4" name="Hiện số đếm và thẻ kho đúng SKU"><bpmn:incoming>US_6_2_2_F3</bpmn:incoming><bpmn:outgoing>US_6_2_2_F6</bpmn:outgoing></bpmn:serviceTask>
+<bpmn:userTask id="US_6_2_2_N5" name="Tra chứng từ trên thẻ kho"><bpmn:incoming>US_6_2_2_F6</bpmn:incoming><bpmn:outgoing>US_6_2_2_F7</bpmn:outgoing></bpmn:userTask>
+<bpmn:userTask id="US_6_2_2_N6" name="Ghi căn cứ giải trình"><bpmn:incoming>US_6_2_2_F7</bpmn:incoming><bpmn:outgoing>US_6_2_2_F8</bpmn:outgoing></bpmn:userTask>
+<bpmn:endEvent id="US_6_2_2_NE" name="Kết thúc"><bpmn:incoming>US_6_2_2_F5</bpmn:incoming><bpmn:incoming>US_6_2_2_F8</bpmn:incoming></bpmn:endEvent>
+<bpmn:sequenceFlow id="US_6_2_2_F1" sourceRef="US_6_2_2_NA" targetRef="US_6_2_2_N1"/>
+<bpmn:sequenceFlow id="US_6_2_2_F2" sourceRef="US_6_2_2_N1" targetRef="US_6_2_2_N2"/>
+<bpmn:sequenceFlow id="US_6_2_2_F3" sourceRef="US_6_2_2_N2" targetRef="US_6_2_2_N4" name="Có"/>
+<bpmn:sequenceFlow id="US_6_2_2_F4" sourceRef="US_6_2_2_N2" targetRef="US_6_2_2_N3" name="Không"/>
+<bpmn:sequenceFlow id="US_6_2_2_F5" sourceRef="US_6_2_2_N3" targetRef="US_6_2_2_NE"/>
+<bpmn:sequenceFlow id="US_6_2_2_F6" sourceRef="US_6_2_2_N4" targetRef="US_6_2_2_N5"/>
+<bpmn:sequenceFlow id="US_6_2_2_F7" sourceRef="US_6_2_2_N5" targetRef="US_6_2_2_N6"/>
+<bpmn:sequenceFlow id="US_6_2_2_F8" sourceRef="US_6_2_2_N6" targetRef="US_6_2_2_NE"/>
+</bpmn:process>
+<bpmndi:BPMNDiagram id="US_6_2_2_Diagram" name="6.2.2 Lọc và kiểm tra nguyên nhân các mã hàng có chênh lệch"><bpmndi:BPMNPlane id="US_6_2_2_Plane" bpmnElement="US_6_2_2_Collaboration">
+<bpmndi:BPMNShape id="US_6_2_2_Pool_di" bpmnElement="US_6_2_2_Pool" isHorizontal="true"><dc:Bounds x="12" y="12" width="1270" height="310"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="US_6_2_2_LaneT_di" bpmnElement="US_6_2_2_LaneT" isHorizontal="true"><dc:Bounds x="38" y="12" width="1244" height="126"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="US_6_2_2_LaneS_di" bpmnElement="US_6_2_2_LaneS" isHorizontal="true"><dc:Bounds x="38" y="138" width="1244" height="184"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="US_6_2_2_NA_di" bpmnElement="US_6_2_2_NA"><dc:Bounds x="146" y="61.5" width="29" height="29"/><bpmndi:BPMNLabel><dc:Bounds x="122.5" y="95.5" width="76" height="18"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="US_6_2_2_N1_di" bpmnElement="US_6_2_2_N1"><dc:Bounds x="230" y="47.5" width="123" height="57"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="US_6_2_2_N2_di" bpmnElement="US_6_2_2_N2"><dc:Bounds x="408" y="180" width="42" height="42"/><bpmndi:BPMNLabel><dc:Bounds x="356" y="143" width="146" height="30"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="US_6_2_2_N3_di" bpmnElement="US_6_2_2_N3"><dc:Bounds x="505" y="172.5" width="123" height="57"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="US_6_2_2_N4_di" bpmnElement="US_6_2_2_N4"><dc:Bounds x="683" y="172.5" width="123" height="57"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="US_6_2_2_N5_di" bpmnElement="US_6_2_2_N5"><dc:Bounds x="861" y="47.5" width="123" height="57"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="US_6_2_2_N6_di" bpmnElement="US_6_2_2_N6"><dc:Bounds x="1039" y="47.5" width="123" height="57"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="US_6_2_2_NE_di" bpmnElement="US_6_2_2_NE"><dc:Bounds x="1217" y="186.5" width="29" height="29"/><bpmndi:BPMNLabel><dc:Bounds x="1193.5" y="220.5" width="76" height="18"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNEdge id="US_6_2_2_F1_di" bpmnElement="US_6_2_2_F1"><di:waypoint x="175.00" y="76.00"/><di:waypoint x="230.00" y="76.00"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="US_6_2_2_F2_di" bpmnElement="US_6_2_2_F2"><di:waypoint x="353.00" y="76.00"/><di:waypoint x="380.50" y="76.00"/><di:waypoint x="380.50" y="201.00"/><di:waypoint x="408.00" y="201.00"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="US_6_2_2_F3_di" bpmnElement="US_6_2_2_F3"><di:waypoint x="429.00" y="222.00"/><di:waypoint x="429.00" y="301.00"/><di:waypoint x="744.50" y="301.00"/><di:waypoint x="744.50" y="229.50"/><bpmndi:BPMNLabel><dc:Bounds x="541.75" y="280" width="90" height="24"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="US_6_2_2_F4_di" bpmnElement="US_6_2_2_F4"><di:waypoint x="450.00" y="201.00"/><di:waypoint x="505.00" y="201.00"/><bpmndi:BPMNLabel><dc:Bounds x="432.5" y="179" width="90" height="24"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="US_6_2_2_F5_di" bpmnElement="US_6_2_2_F5"><di:waypoint x="566.50" y="229.50"/><di:waypoint x="566.50" y="277.00"/><di:waypoint x="1231.50" y="277.00"/><di:waypoint x="1231.50" y="215.50"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="US_6_2_2_F6_di" bpmnElement="US_6_2_2_F6"><di:waypoint x="806.00" y="201.00"/><di:waypoint x="833.50" y="201.00"/><di:waypoint x="833.50" y="76.00"/><di:waypoint x="861.00" y="76.00"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="US_6_2_2_F7_di" bpmnElement="US_6_2_2_F7"><di:waypoint x="984.00" y="76.00"/><di:waypoint x="1039.00" y="76.00"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="US_6_2_2_F8_di" bpmnElement="US_6_2_2_F8"><di:waypoint x="1162.00" y="76.00"/><di:waypoint x="1189.50" y="76.00"/><di:waypoint x="1189.50" y="201.00"/><di:waypoint x="1217.00" y="201.00"/></bpmndi:BPMNEdge>
+</bpmndi:BPMNPlane></bpmndi:BPMNDiagram></bpmn:definitions>

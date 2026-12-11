@@ -3,7 +3,7 @@ const ROLES = {
   accountant: { label: "Kế toán", name: "Nguyễn Thị Mỹ Hạnh", initials: "MH", dept: "Kế toán" },
   sales_manager: { label: "Quản lý bán hàng", name: "Phạm Hà Thu", initials: "HT", dept: "Kinh doanh" },
   sales_staff: { label: "Nhân viên bán hàng", name: "Phạm Thị Khánh Huyền", initials: "KH", dept: "Kinh doanh" },
-  warehouse_manager: { label: "Quản lý kho", name: "Nguyễn Như Quỳnh", initials: "NQ", dept: "Kho" },
+  warehouse_manager: { label: "Thủ kho", name: "Nguyễn Như Quỳnh", initials: "NQ", dept: "Kho" },
   warehouse_staff: { label: "Nhân viên kho", name: "Phạm Kim Ngân", initials: "KN", dept: "Kho" }
 };
 const ALL_ROLES = Object.keys(ROLES);
@@ -64,7 +64,7 @@ const STATUS_META = {
   delivered: { label: "Đã giao", tone: "success" }, counting: { label: "Đang đếm", tone: "warning" },
   reconciling: { label: "Chờ đối chiếu", tone: "warning" }, reported: { label: "Đã báo cáo", tone: "info" },
   adjustment: { label: "Chờ điều chỉnh", tone: "warning" }, returned: { label: "Đã trả lô", tone: "danger" },
-  released: { label: "Đã nhả giữ", tone: "neutral" }, receiving: { label: "Đang tiếp nhận", tone: "warning" },
+  released: { label: "Đã giải phóng", tone: "neutral" }, receiving: { label: "Đang tiếp nhận", tone: "warning" },
   pending_confirm: { label: "Chờ xác nhận", tone: "warning" }, inspecting: { label: "Đang kiểm tra", tone: "warning" },
   product_active: { label: "Đang kinh doanh", tone: "success" }, product_inactive: { label: "Ngừng kinh doanh", tone: "neutral" },
   user_active: { label: "Đang hoạt động", tone: "success" }, user_locked: { label: "Ngừng hoạt động", tone: "danger" },
@@ -77,7 +77,7 @@ const state = {
   collapsed: false, sidebarOpen: false, lastRefresh: "", attachments: {}, credentials: [],
   ...Object.fromEntries(ENTITY_KEYS.map((key) => [key, []]))
 };
-const WAREHOUSE_DEMO_ACCOUNT = { id: "U-THUKHO", name: "Thủ kho", email: "thukho@soulwine.vn", phone: "", dept: "Kho", role: "Quản lý kho", roleIds: ["warehouse_manager"], status: "user_active" };
+const WAREHOUSE_DEMO_ACCOUNT = { id: "U-THUKHO", name: "Thủ kho", email: "thukho@soulwine.vn", phone: "", dept: "Kho", role: "Thủ kho", roleIds: ["warehouse_manager"], status: "user_active" };
 state.users = [
   { id: "U-001", name: "Nguyễn Như Quỳnh", email: "quynh.nguyen@soulwine.vn", phone: "", dept: "Ban Giám đốc", role: "Giám đốc", roleIds: ["director"], status: "user_active" },
   { id: "U-002", name: "Nguyễn Thị Mỹ Hạnh", email: "hanh.nguyen@soulwine.vn", phone: "", dept: "Kế toán", role: "Kế toán", roleIds: ["accountant"], status: "user_active" },

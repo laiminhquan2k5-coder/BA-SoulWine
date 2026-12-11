@@ -58,8 +58,7 @@ test("sample adapter appends related records without changing identities or exis
   const { dir, open } = fixture(t), original = open();
   original.transact({ action: "test.prepare" }, (tx) => {
     tx.list("credentials")[0].failedAttempts = 2;
-    tx.list("credentials")[0].mustChange = false;
-    tx.list("sessions").push({ token: "a".repeat(64), userId: tx.list("users")[0].id, scope: "full", role: "director", expiresAt: "2099-01-01T00:00:00.000Z" });
+    tx.list("sessions").push({ token: "a".repeat(64), userId: tx.list("users")[0].id, role: "director", expiresAt: "2099-01-01T00:00:00.000Z" });
     tx.list("outbox").push({ id: "KEEP-OTP", email: "existing@example.test", code: "123456", used: false });
     tx.list("products").push({ sku: "KEEP-STOCK", name: "Existing product", physical: 15, held: 2, damaged: 1, retail: 100, wholesale: 80, min: 1, status: "product_active" });
     tx.list("customers").push({ id: "KEEP-CUSTOMER", name: "Existing customer", phone: "0900000000" });

@@ -93,7 +93,7 @@ async function serverSyncPushLocal() {
   } finally { serverSync.busy = false; renderStorageStatus(); }
 }
 
-async function serverSyncFinishLogin(email, apiPassword, newPassword, role) {
+async function serverSyncFinishLogin(email, apiPassword, role) {
   if (!serverSync.enabled || !serverSync.baseUrl || !email || !apiPassword) return;
   serverSync.state = "connecting";
   serverSync.busy = true;
@@ -107,12 +107,6 @@ async function serverSyncFinishLogin(email, apiPassword, newPassword, role) {
       return;
     }
     let token = login.data.token;
-    if (login.data.scope === "password-change") {
-      if (!newPassword) { serverSyncClearToken(); serverSync.state = "authFailed"; serverSync.lastError = "Máy chủ yêu cầu đổi mật khẩu lần đầu."; return; }
-      const change = await syncFetch("/api/auth/change-password", { method: "POST", token, body: JSON.stringify({ currentPassword: apiPassword, newPassword, confirm: newPassword }) });
-      if (!change.ok) { serverSyncClearToken(); serverSync.state = "authFailed"; serverSync.lastError = "Máy chủ chưa cập nhật được mật khẩu mới."; return; }
-      token = change.data.token;
-    }
     if (login.data.role !== role) {
       const selected = await syncFetch("/api/auth/session", { method: "POST", token, body: JSON.stringify({ role }) });
       if (!selected.ok) { serverSyncClearToken(); serverSync.state = "authFailed"; serverSync.lastError = "Vai trò này chưa được gán trên máy chủ."; return; }

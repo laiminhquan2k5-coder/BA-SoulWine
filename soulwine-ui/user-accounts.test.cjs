@@ -20,7 +20,7 @@ async function fixture() {
     function showForm(title, fields, submit) { openForm = { title, fields, submit }; }
     function confirmAction(title, body, confirm) { openConfirm = { title, body, confirm }; }
     function formData(values) { return { get: key => values[key] ?? null, has: key => key in values, getAll: key => [].concat(values[key] ?? []) }; }
-    const validUser = { name: "Lê Văn Bình", email: "binh.le@soulwine.vn", phone: "0901234567", dept: "Kinh doanh", role: "sales_staff", password: "Initial2026!", confirm: "Initial2026!", mustChange: "on" };
+    const validUser = { name: "Lê Văn Bình", email: "binh.le@soulwine.vn", phone: "0901234567", dept: "Kinh doanh", role: "sales_staff", password: "Initial2026!", confirm: "Initial2026!" };
   `);
   await run("ensureSeedCredentials()");
   return run;

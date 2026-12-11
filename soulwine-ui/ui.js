@@ -244,7 +244,8 @@ function filteredOrders() {
       || (filter === "pending_payment" && order.status === "pending_payment")
       || (filter === "holding" && order.status === "holding")
       || (filter === "overdue" && order.status === "overdue")
-      || (filter === "completed" && order.status === "completed");
+      || (filter === "completed" && order.status === "completed")
+      || (filter === "cancelled" && order.status === "cancelled");
     const haystack = `${order.code} ${customerName(order.customerId)} ${order.owner} ${order.channel}`.toLowerCase();
     const created = isoDate(order.created);
     return matchesFilter && (!search || haystack.includes(search)) && (!from || (created && created >= from)) && (!to || (created && created <= to));
@@ -259,7 +260,9 @@ function viewOrders() {
     { value: "wholesale", label: "Bán sỉ", count: state.orders.filter((order) => order.type === "Bán sỉ").length },
     { value: "pending_payment", label: "Chờ thanh toán", count: state.orders.filter((order) => order.status === "pending_payment").length },
     { value: "holding", label: "Đang giữ", count: state.orders.filter((order) => order.status === "holding").length },
-    { value: "overdue", label: "Quá hạn", count: state.orders.filter((order) => order.status === "overdue").length }
+    { value: "overdue", label: "Quá hạn", count: state.orders.filter((order) => order.status === "overdue").length },
+    { value: "completed", label: "Hoàn tất", count: state.orders.filter((order) => order.status === "completed").length },
+    { value: "cancelled", label: "Đã hủy", count: state.orders.filter((order) => order.status === "cancelled").length }
   ];
   return `${pageHead({
     title: "Đơn hàng",
@@ -430,6 +433,7 @@ function viewQuoteBuilder(code) {
   const canPrint = ["approved", "confirmed"].includes(quote.status) && !quoteIsExpired(quote);
   const isPending = quote.status === "pending";
   const isExpired = quoteIsExpired(quote);
+  const approval = quote.approvalId && state.approvals.find((item) => item.id === quote.approvalId);
   const approvalBanner = isExpired
     ? `<div class="banner danger mb-16">${icon("alert")}<div><strong>Báo giá đã hết hiệu lực ${escapeHtml(quote.validUntil)}.</strong> Tạo phiên bản mới trước khi gửi khách hoặc chuyển hợp đồng.</div></div>`
     : isPending
@@ -505,7 +509,7 @@ function viewQuoteBuilder(code) {
         body: `<div class="timeline">
            <div class="timeline-item info"><div class="timeline-title">Tạo báo giá v${quote.version}</div><div class="timeline-date">${escapeHtml(quote.createdAt)} · ${escapeHtml(quote.owner)}</div></div>
            <div class="timeline-item ${quote.status === "approved" ? "success" : "info"}"><div class="timeline-title">${escapeHtml(STATUS_META[quote.status]?.label || quote.status)}</div><div class="timeline-date">v${quote.version} · ${quote.status === "approved" ? "Được phép xuất báo giá" : "Chỉ gửi khách sau khi được duyệt"}</div></div>
-           ${quote.approvalId ? `<div class="timeline-item info"><div class="timeline-title">Hồ sơ phê duyệt ${escapeHtml(quote.approvalId)}</div><div class="timeline-date">Xem quyết định tại Trung tâm phê duyệt</div></div>` : ""}
+           ${approval ? `<div class="timeline-item ${approval.status === "approved" ? "success" : approval.status === "rejected" ? "danger" : "info"}"><div class="timeline-title">Hồ sơ phê duyệt ${escapeHtml(approval.id)} · ${escapeHtml(STATUS_META[approval.status]?.label || approval.status)}</div><div class="timeline-date">${approval.decidedAt ? `${escapeHtml(approval.decidedBy)} · ${escapeHtml(approval.decidedAt)} · ${escapeHtml(approval.decisionNote)}` : "Chờ Giám đốc quyết định"}</div></div>` : ""}
         </div>`
       })}
       ${card({
@@ -573,7 +577,7 @@ function viewOrderDetail(code) {
     breadcrumb: `<a href="#/orders">Đơn hàng</a> ${icon("chevron-right")} <span>${escapeHtml(order.code)}</span>`,
     title: order.code,
     status: statusChip(order.status),
-    subtitle: `${customerName(order.customerId)} · ${order.type} · ${order.channel}${order.address ? ` · Giao đến: ${escapeHtml(order.address)}` : ""}`,
+    subtitle: `${customerName(order.customerId)} · ${order.type} · ${order.channel}${order.receive === "Nhận tại quầy" ? " · Nhận tại quầy" : ""}${order.address ? ` · Giao đến: ${escapeHtml(order.address)}` : ""}`,
     actions: `<a class="btn btn-ghost" href="#/orders">${icon("arrow-left")} Quay lại</a>
       <button class="btn btn-secondary" data-action="print-order" data-code="${escapeHtml(order.code)}">${icon("printer")} In đơn</button>
       ${canChangeOrder(order) && actionRoles("edit-order").includes(state.role) ? `<button class="btn btn-secondary" data-action="edit-order" data-code="${escapeHtml(order.code)}">${icon("edit")} Sửa đơn</button><button class="btn btn-secondary" data-action="cancel-order" data-code="${escapeHtml(order.code)}">Hủy đơn</button>` : ""}
@@ -707,7 +711,8 @@ function viewContracts() {
     { value: "all", label: "Tất cả", count: state.contracts.length },
     { value: "active", label: "Đang thực hiện", count: state.contracts.filter((contract) => contract.status === "active").length },
     { value: "pending_sign", label: "Chờ ký", count: state.contracts.filter((contract) => contract.status === "pending_sign").length },
-    { value: "liquidated", label: "Đã thanh lý", count: state.contracts.filter((contract) => contract.status === "liquidated").length }
+    { value: "liquidated", label: "Đã thanh lý", count: state.contracts.filter((contract) => contract.status === "liquidated").length },
+    { value: "cancelled", label: "Đã hủy", count: state.contracts.filter((contract) => contract.status === "cancelled").length }
   ];
   return `${pageHead({
     title: "Hợp đồng bán sỉ",
@@ -742,7 +747,18 @@ function checklistHtml(contract) {
   return `${contract.changeRequest && !contract.changeRequestResolved ? `<div class="banner warning mb-16"><div><strong>Kế toán yêu cầu chỉnh sửa (${escapeHtml(contract.changeRequest.by)} · ${escapeHtml(contract.changeRequest.at)}).</strong> ${escapeHtml(contract.changeRequest.note)} Cần cập nhật hồ sơ và trình lại để Kế toán kiểm tra.</div></div>` : ""}<div class="checklist">${CONTRACT_CHECKS.map(([key, label]) => `<button class="check-item ${contract.checklist[key] ? "checked" : ""}" data-action="contract-check" data-code="${escapeHtml(contract.code)}" data-field="${key}" ${contractCheckError(contract, key) ? "disabled" : ""}>
     <span class="check-box">${icon("check")}</span>
     <span>${escapeHtml(label)}${key === "scan" ? `<span class="check-note">Bắt buộc trước khi chuyển sang Đã ký</span>` : ""}</span>
-  </button>`).join("")}${requestChange ? `<button class="btn btn-secondary btn-block mt-12" data-action="request-contract-changes" data-code="${escapeHtml(contract.code)}">${icon("edit")} Yêu cầu chỉnh sửa</button>` : ""}</div>`;
+  </button>`).join("")}${requestChange ? `<button class="btn btn-secondary btn-block mt-12" data-action="request-contract-changes" data-code="${escapeHtml(contract.code)}">${icon("edit")} Yêu cầu chỉnh sửa</button>` : ""}${contract.changeRequest && !contract.changeRequestResolved && actionRoles("revise-contract").includes(state.role) ? `<button class="btn btn-primary btn-block mt-12" data-action="revise-contract" data-code="${escapeHtml(contract.code)}">${icon("edit")} Cập nhật theo yêu cầu</button>` : ""}</div>`;
+}
+
+function shipmentRemainingQty(shipment) {
+  return shipment.status === "delivered" ? 0 : (shipment.remainingItems ?? shipment.items).reduce((sum, item) => sum + item.qty, 0);
+}
+
+// Matches the reminder window used for shipment notifications in recalculateNotifications.
+function shipmentAlert(shipment) {
+  if (!shipmentRemainingQty(shipment)) return "";
+  const days = Math.ceil((new Date(`${isoDate(shipment.date)}T00:00:00+07:00`) - new Date()) / 86400000);
+  return days < 0 ? "overdue" : days <= state.settings.rules.shipmentReminderDays ? "due" : "";
 }
 
 function contractShipmentsHtml(contract) {
@@ -751,17 +767,20 @@ function contractShipmentsHtml(contract) {
     { label: "Ngày dự kiến" },
     { label: "Hàng hóa" },
     { label: "Số lượng", align: "num" },
+    { label: "Còn phải giao", align: "num" },
     { label: "Trạng thái" },
     { label: "Ghi chú" }
   ], contract.shipments.map((shipment) => {
     const qty = shipment.items.reduce((sum, item) => sum + item.qty, 0);
+    const alert = shipmentAlert(shipment);
     return {
       cells: [
         `<span class="strong">${escapeHtml(shipment.id)}</span>`,
         `<span>${escapeHtml(shipment.date)}</span>`,
         `<div class="cell-main">${shipment.items.map((item) => `<span>${num(item.qty)} × ${escapeHtml(productName(item.sku))}</span>`).join("")}</div>`,
         `<span class="num strong">${num(qty)}</span>`,
-        statusChip(shipment.status),
+        `<span class="num">${num(shipmentRemainingQty(shipment))}</span>`,
+        `${statusChip(shipment.status)}${alert ? ` ${statusChip(alert)}` : ""}`,
         `<span class="muted">${escapeHtml(shipment.note || "")}</span>`
       ]
     };
@@ -904,8 +923,10 @@ function viewContractDetail(code) {
       <button class="btn btn-secondary" data-action="print-contract" data-code="${escapeHtml(contract.code)}">${icon("printer")} In hợp đồng</button>
       ${contract.status === "active" ? `<button class="btn btn-primary" data-action="create-wholesale-order" data-code="${escapeHtml(contract.code)}">${icon("cart")}${state.orders.some((order) => order.contract === contract.code) ? "Mở đơn thực hiện" : "Tạo đơn thực hiện"}</button>` : ""}
       <button class="btn btn-secondary" data-action="open-payment" data-record="${escapeHtml(contract.code)}" ${contract.status === "pending_sign" ? "disabled" : ""}>${icon("card")} Ghi nhận thanh toán</button>
-      <button class="btn ${contract.status === "active" ? "btn-primary" : "btn-ghost"}" data-action="liquidate-contract" data-code="${escapeHtml(contract.code)}" ${canLiquidateContract(contract) ? "" : "disabled"}>${icon("check-circle")} Thanh lý</button>`
+      <button class="btn ${contract.status === "active" ? "btn-primary" : "btn-ghost"}" data-action="liquidate-contract" data-code="${escapeHtml(contract.code)}" ${canLiquidateContract(contract) ? "" : "disabled"}>${icon("check-circle")} Thanh lý</button>
+      ${["checking", "pending_sign", "active"].includes(contract.status) && actionRoles("cancel-contract").includes(state.role) ? `<button class="btn btn-secondary" data-action="cancel-contract" data-code="${escapeHtml(contract.code)}">${icon("x")} Hủy hợp đồng</button>` : ""}`
   })}
+  ${contract.status === "cancelled" ? `<div class="banner warning mb-16"><div><strong>Hợp đồng đã hủy (${escapeHtml(contract.cancelledBy || "")} · ${escapeHtml(contract.cancelledAt || "")}).</strong> ${escapeHtml(contract.cancelReason || "")}</div></div>` : ""}
   <div class="card mb-16"><div style="padding:14px 16px"><div class="trace">
     <div class="trace-step done"><span class="t-label">Báo giá</span><span class="t-code">${escapeHtml(contract.quote || "—")}</span><span class="t-status">Đã duyệt</span></div>
     <div class="trace-step current"><span class="t-label">Hợp đồng</span><span class="t-code">${escapeHtml(contract.code)}</span><span class="t-status">${STATUS_META[contract.status].label}</span></div>

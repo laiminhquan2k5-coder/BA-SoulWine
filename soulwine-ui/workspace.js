@@ -380,7 +380,7 @@ function clearActiveFilters() {
   ["orderFilter", "quoteFilter", "contractFilter", "paymentFilter", "customerFilter", "productFilter", "userFilter", "docFilter", "movementType"].forEach((key) => state.ui[key] = "all");
   ["orderSearch", "quoteSearch", "contractSearch", "customerSearch", "productSearch", "userSearch", "availabilitySearch", "auditSearch", "movementSearch"].forEach((key) => state.ui[key] = "");
   state.ui.docSearch = "";
-  ["orderDateFrom", "orderDateTo", "productCategory", "productOrigin"].forEach((key) => state.ui[key] = "");
+  ["orderDateFrom", "orderDateTo", "movementDateFrom", "movementDateTo", "reservationSearch", "productCategory", "productOrigin"].forEach((key) => state.ui[key] = "");
   state.ui.auditFilter = {};
   state.ui.tableViews = {}; render(true);
 }

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="US_6_1_4_Definitions" targetNamespace="https://soulwine.vn/bpmn">
+<bpmn:collaboration id="US_6_1_4_Collaboration"><bpmn:participant id="US_6_1_4_Pool" name="SoulWine" processRef="US_6_1_4"/></bpmn:collaboration>
+<bpmn:process id="US_6_1_4" name="6.1.4 Hủy kỳ kiểm kê và mở khóa kho khẩn cấp" isExecutable="false">
+<bpmn:documentation>Kiểm tra quyền theo cấu hình và trạng thái kỳ tại lúc ghi. Lưu người, thời điểm, lý do, trạng thái trước/sau; không hủy lặp hoặc vừa hủy vừa hoàn tất cùng kỳ.</bpmn:documentation>
+<bpmn:laneSet id="US_6_1_4_LaneSet"><bpmn:lane id="US_6_1_4_LaneT" name="Thủ kho"><bpmn:flowNodeRef>US_6_1_4_NA</bpmn:flowNodeRef><bpmn:flowNodeRef>US_6_1_4_N1</bpmn:flowNodeRef><bpmn:flowNodeRef>US_6_1_4_N5</bpmn:flowNodeRef></bpmn:lane><bpmn:lane id="US_6_1_4_LaneS" name="Hệ thống"><bpmn:flowNodeRef>US_6_1_4_N2</bpmn:flowNodeRef><bpmn:flowNodeRef>US_6_1_4_N3</bpmn:flowNodeRef><bpmn:flowNodeRef>US_6_1_4_N4</bpmn:flowNodeRef><bpmn:flowNodeRef>US_6_1_4_N6</bpmn:flowNodeRef><bpmn:flowNodeRef>US_6_1_4_N7</bpmn:flowNodeRef><bpmn:flowNodeRef>US_6_1_4_NE</bpmn:flowNodeRef></bpmn:lane></bpmn:laneSet>
+<bpmn:startEvent id="US_6_1_4_NA" name="Bắt đầu"><bpmn:outgoing>US_6_1_4_F1</bpmn:outgoing></bpmn:startEvent>
+<bpmn:userTask id="US_6_1_4_N1" name="Ghi lý do hủy hoặc hoãn kỳ"><bpmn:incoming>US_6_1_4_F1</bpmn:incoming><bpmn:incoming>US_6_1_4_F5</bpmn:incoming><bpmn:outgoing>US_6_1_4_F2</bpmn:outgoing></bpmn:userTask>
+<bpmn:exclusiveGateway id="US_6_1_4_N2" name="Được phép kết thúc kỳ sớm?" gatewayDirection="Diverging"><bpmn:incoming>US_6_1_4_F2</bpmn:incoming><bpmn:outgoing>US_6_1_4_F3</bpmn:outgoing><bpmn:outgoing>US_6_1_4_F4</bpmn:outgoing><bpmn:outgoing>US_6_1_4_F6</bpmn:outgoing></bpmn:exclusiveGateway>
+<bpmn:serviceTask id="US_6_1_4_N3" name="Yêu cầu bổ sung lý do"><bpmn:incoming>US_6_1_4_F4</bpmn:incoming><bpmn:outgoing>US_6_1_4_F5</bpmn:outgoing></bpmn:serviceTask>
+<bpmn:serviceTask id="US_6_1_4_N4" name="Từ chối và giữ trạng thái"><bpmn:incoming>US_6_1_4_F6</bpmn:incoming><bpmn:outgoing>US_6_1_4_F7</bpmn:outgoing></bpmn:serviceTask>
+<bpmn:userTask id="US_6_1_4_N5" name="Xác nhận kết thúc sớm"><bpmn:incoming>US_6_1_4_F3</bpmn:incoming><bpmn:outgoing>US_6_1_4_F8</bpmn:outgoing></bpmn:userTask>
+<bpmn:serviceTask id="US_6_1_4_N6" name="Lưu số đếm và nhật ký hủy"><bpmn:incoming>US_6_1_4_F8</bpmn:incoming><bpmn:outgoing>US_6_1_4_F9</bpmn:outgoing></bpmn:serviceTask>
+<bpmn:serviceTask id="US_6_1_4_N7" name="Giải phóng khóa, không điều chỉnh tồn"><bpmn:incoming>US_6_1_4_F9</bpmn:incoming><bpmn:outgoing>US_6_1_4_F10</bpmn:outgoing></bpmn:serviceTask>
+<bpmn:endEvent id="US_6_1_4_NE" name="Kết thúc"><bpmn:incoming>US_6_1_4_F7</bpmn:incoming><bpmn:incoming>US_6_1_4_F10</bpmn:incoming></bpmn:endEvent>
+<bpmn:sequenceFlow id="US_6_1_4_F1" sourceRef="US_6_1_4_NA" targetRef="US_6_1_4_N1"/>
+<bpmn:sequenceFlow id="US_6_1_4_F2" sourceRef="US_6_1_4_N1" targetRef="US_6_1_4_N2"/>
+<bpmn:sequenceFlow id="US_6_1_4_F3" sourceRef="US_6_1_4_N2" targetRef="US_6_1_4_N5" name="Hợp lệ"/>
+<bpmn:sequenceFlow id="US_6_1_4_F4" sourceRef="US_6_1_4_N2" targetRef="US_6_1_4_N3" name="Thiếu lý do"/>
+<bpmn:sequenceFlow id="US_6_1_4_F5" sourceRef="US_6_1_4_N3" targetRef="US_6_1_4_N1"/>
+<bpmn:sequenceFlow id="US_6_1_4_F6" sourceRef="US_6_1_4_N2" targetRef="US_6_1_4_N4" name="Ngoài quyền / kỳ đã kết thúc"/>
+<bpmn:sequenceFlow id="US_6_1_4_F7" sourceRef="US_6_1_4_N4" targetRef="US_6_1_4_NE"/>
+<bpmn:sequenceFlow id="US_6_1_4_F8" sourceRef="US_6_1_4_N5" targetRef="US_6_1_4_N6"/>
+<bpmn:sequenceFlow id="US_6_1_4_F9" sourceRef="US_6_1_4_N6" targetRef="US_6_1_4_N7"/>
+<bpmn:sequenceFlow id="US_6_1_4_F10" sourceRef="US_6_1_4_N7" targetRef="US_6_1_4_NE"/>
+</bpmn:process>
+<bpmndi:BPMNDiagram id="US_6_1_4_Diagram" name="6.1.4 Hủy kỳ kiểm kê và mở khóa kho khẩn cấp"><bpmndi:BPMNPlane id="US_6_1_4_Plane" bpmnElement="US_6_1_4_Collaboration">
+<bpmndi:BPMNShape id="US_6_1_4_Pool_di" bpmnElement="US_6_1_4_Pool" isHorizontal="true"><dc:Bounds x="12" y="12" width="1448" height="358"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="US_6_1_4_LaneT_di" bpmnElement="US_6_1_4_LaneT" isHorizontal="true"><dc:Bounds x="38" y="12" width="1422" height="150"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="US_6_1_4_LaneS_di" bpmnElement="US_6_1_4_LaneS" isHorizontal="true"><dc:Bounds x="38" y="162" width="1422" height="208"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="US_6_1_4_NA_di" bpmnElement="US_6_1_4_NA"><dc:Bounds x="146" y="85.5" width="29" height="29"/><bpmndi:BPMNLabel><dc:Bounds x="122.5" y="119.5" width="76" height="18"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="US_6_1_4_N1_di" bpmnElement="US_6_1_4_N1"><dc:Bounds x="230" y="71.5" width="123" height="57"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="US_6_1_4_N2_di" bpmnElement="US_6_1_4_N2"><dc:Bounds x="408" y="204" width="42" height="42"/><bpmndi:BPMNLabel><dc:Bounds x="356" y="167" width="146" height="30"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="US_6_1_4_N3_di" bpmnElement="US_6_1_4_N3"><dc:Bounds x="505" y="196.5" width="123" height="57"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="US_6_1_4_N4_di" bpmnElement="US_6_1_4_N4"><dc:Bounds x="683" y="196.5" width="123" height="57"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="US_6_1_4_N5_di" bpmnElement="US_6_1_4_N5"><dc:Bounds x="861" y="71.5" width="123" height="57"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="US_6_1_4_N6_di" bpmnElement="US_6_1_4_N6"><dc:Bounds x="1039" y="196.5" width="123" height="57"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="US_6_1_4_N7_di" bpmnElement="US_6_1_4_N7"><dc:Bounds x="1217" y="196.5" width="123" height="57"/></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="US_6_1_4_NE_di" bpmnElement="US_6_1_4_NE"><dc:Bounds x="1395" y="210.5" width="29" height="29"/><bpmndi:BPMNLabel><dc:Bounds x="1371.5" y="244.5" width="76" height="18"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNEdge id="US_6_1_4_F1_di" bpmnElement="US_6_1_4_F1"><di:waypoint x="175.00" y="100.00"/><di:waypoint x="230.00" y="100.00"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="US_6_1_4_F2_di" bpmnElement="US_6_1_4_F2"><di:waypoint x="353.00" y="100.00"/><di:waypoint x="380.50" y="100.00"/><di:waypoint x="380.50" y="225.00"/><di:waypoint x="408.00" y="225.00"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="US_6_1_4_F3_di" bpmnElement="US_6_1_4_F3"><di:waypoint x="422.50" y="239.50"/><di:waypoint x="422.50" y="349.00"/><di:waypoint x="922.50" y="349.00"/><di:waypoint x="922.50" y="128.50"/><bpmndi:BPMNLabel><dc:Bounds x="627.5" y="328" width="90" height="24"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="US_6_1_4_F4_di" bpmnElement="US_6_1_4_F4"><di:waypoint x="450.00" y="225.00"/><di:waypoint x="505.00" y="225.00"/><bpmndi:BPMNLabel><dc:Bounds x="432.5" y="203" width="90" height="24"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="US_6_1_4_F5_di" bpmnElement="US_6_1_4_F5"><di:waypoint x="566.50" y="196.50"/><di:waypoint x="566.50" y="34.00"/><di:waypoint x="291.50" y="34.00"/><di:waypoint x="291.50" y="71.50"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="US_6_1_4_F6_di" bpmnElement="US_6_1_4_F6"><di:waypoint x="435.50" y="239.50"/><di:waypoint x="435.50" y="325.00"/><di:waypoint x="744.50" y="325.00"/><di:waypoint x="744.50" y="253.50"/><bpmndi:BPMNLabel><dc:Bounds x="545" y="304" width="90" height="24"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="US_6_1_4_F7_di" bpmnElement="US_6_1_4_F7"><di:waypoint x="744.50" y="253.50"/><di:waypoint x="744.50" y="301.00"/><di:waypoint x="1409.50" y="301.00"/><di:waypoint x="1409.50" y="239.50"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="US_6_1_4_F8_di" bpmnElement="US_6_1_4_F8"><di:waypoint x="984.00" y="100.00"/><di:waypoint x="1011.50" y="100.00"/><di:waypoint x="1011.50" y="225.00"/><di:waypoint x="1039.00" y="225.00"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="US_6_1_4_F9_di" bpmnElement="US_6_1_4_F9"><di:waypoint x="1162.00" y="225.00"/><di:waypoint x="1217.00" y="225.00"/></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="US_6_1_4_F10_di" bpmnElement="US_6_1_4_F10"><di:waypoint x="1340.00" y="225.00"/><di:waypoint x="1395.00" y="225.00"/></bpmndi:BPMNEdge>
+</bpmndi:BPMNPlane></bpmndi:BPMNDiagram></bpmn:definitions>

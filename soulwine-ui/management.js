@@ -19,7 +19,7 @@ function settingsPage() {
     { key: "notifications", label: "Thông báo" }, { key: "display", label: "Giao diện" }, { key: "data", label: "Dữ liệu & lưu trữ" }
   ];
   const organization = `<div class="settings-section"><div class="settings-description"><h2>Thông tin doanh nghiệp</h2><p>Hiển thị trên báo giá, hợp đồng và chứng từ in. Để trống thông tin chưa có; hệ thống không tự bổ sung nội dung pháp lý.</p></div><div class="form-grid">${inputField("name", "Tên doanh nghiệp", "text", settings.organization.name, "required maxlength=120")}${inputField("taxId", "Mã số thuế", "text", settings.organization.taxId, "maxlength=20")}${inputField("address", "Địa chỉ", "text", settings.organization.address, "maxlength=240")}${inputField("representative", "Người đại diện", "text", settings.organization.representative, "maxlength=100")}${inputField("phone", "Điện thoại", "tel", settings.organization.phone)}${inputField("email", "Email liên hệ", "email", settings.organization.email)}</div></div>`;
-  const rules = `<div class="settings-section"><div class="settings-description"><h2>Điều kiện & thời hạn</h2><p>Cấu hình theo chính sách đã được doanh nghiệp phê chuẩn. Để trống thời hạn để tắt cảnh báo tương ứng; không tự động nhả giữ hoặc phê duyệt hồ sơ.</p></div><div class="form-grid">${inputField("receiptTolerance", "Ngưỡng sai lệch nhập hàng (%)", "number", settings.rules.receiptTolerance ?? "", "min=0 max=100 step=0.1")}${inputField("quoteValidityDays", "Hiệu lực báo giá mặc định (ngày)", "number", settings.rules.quoteValidityDays, "required min=1 max=365 step=1")}${inputField("holdDays", "Nhắc thời hạn giữ hàng (ngày)", "number", settings.rules.holdDays ?? "", "min=1 max=365 step=1")}${inputField("approvalHours", "Nhắc hồ sơ chờ xử lý (giờ làm việc)", "number", settings.rules.approvalHours ?? "", "min=1 max=720 step=1")}${inputField("quoteReminderDays", "Nhắc trước khi báo giá hết hạn (ngày)", "number", settings.rules.quoteReminderDays, "required min=0 max=30 step=1")}${inputField("shipmentReminderDays", "Nhắc trước ngày giao (ngày)", "number", settings.rules.shipmentReminderDays, "required min=0 max=30 step=1")}${inputField("workStart", "Giờ bắt đầu làm việc", "time", settings.rules.workStart, "required")}${inputField("workEnd", "Giờ kết thúc làm việc", "time", settings.rules.workEnd, "required")}</div></div><div class="banner info mt-24">${icon("shield")}<div>Chiết khấu bán sỉ luôn cần Giám đốc duyệt. Yêu cầu mua cần kết quả của cả Kế toán và Giám đốc; không tự giả định thứ tự phê duyệt.</div></div>`;
+  const rules = `<div class="settings-section"><div class="settings-description"><h2>Điều kiện & thời hạn</h2><p>Cấu hình theo chính sách đã được doanh nghiệp phê chuẩn. Để trống thời hạn để tắt cảnh báo tương ứng; không tự động giải phóng hàng giữ hoặc phê duyệt hồ sơ.</p></div><div class="form-grid">${inputField("receiptTolerance", "Ngưỡng sai lệch nhập hàng (%)", "number", settings.rules.receiptTolerance ?? "", "min=0 max=100 step=0.1")}${inputField("quoteValidityDays", "Hiệu lực báo giá mặc định (ngày)", "number", settings.rules.quoteValidityDays, "required min=1 max=365 step=1")}${inputField("holdDays", "Nhắc thời hạn giữ hàng (ngày)", "number", settings.rules.holdDays ?? "", "min=1 max=365 step=1")}${inputField("approvalHours", "Nhắc hồ sơ chờ xử lý (giờ làm việc)", "number", settings.rules.approvalHours ?? "", "min=1 max=720 step=1")}${inputField("quoteReminderDays", "Nhắc trước khi báo giá hết hạn (ngày)", "number", settings.rules.quoteReminderDays, "required min=0 max=30 step=1")}${inputField("shipmentReminderDays", "Nhắc trước ngày giao (ngày)", "number", settings.rules.shipmentReminderDays, "required min=0 max=30 step=1")}${inputField("workStart", "Giờ bắt đầu làm việc", "time", settings.rules.workStart, "required")}${inputField("workEnd", "Giờ kết thúc làm việc", "time", settings.rules.workEnd, "required")}</div></div><div class="banner info mt-24">${icon("shield")}<div>Chiết khấu bán sỉ luôn cần Giám đốc duyệt. Yêu cầu mua cần kết quả của cả Kế toán và Giám đốc; không tự giả định thứ tự phê duyệt.</div></div>`;
   const notifications = `<div class="settings-section"><div class="settings-description"><h2>Trung tâm thông báo</h2><p>Điều khiển các thông báo trong ứng dụng. Những mục đã tắt sẽ được loại khỏi danh sách thông báo; không gửi email hoặc tin nhắn.</p></div><div class="settings-options">${[["shipment", "Đợt giao sắp đến hạn", "Cảnh báo ngày giao đã đến và quá hạn."], ["quote", "Hiệu lực báo giá", "Nhắc trước hạn theo số ngày đã cấu hình."], ["approval", "Hồ sơ chờ xác nhận", "Chỉ hiển thị hồ sơ thuộc vai trò đang sử dụng."], ["stock", "Tồn kho dưới định mức", "Theo dõi tồn khả dụng của sản phẩm đang kinh doanh."], ["payment", "Đối chiếu thanh toán", "Theo dõi các giao dịch chưa được xác nhận."]].map(([name, label, text]) => `<label class="setting-switch"><span><strong>${label}</strong><small>${text}</small></span><input type="checkbox" name="${name}" ${settings.notifications[name] ? "checked" : ""}><span class="switch-track" aria-hidden="true"></span></label>`).join("")}</div></div>`;
   const display = `<div class="settings-section"><div class="settings-description"><h2>Trải nghiệm làm việc</h2><p>Tối ưu mật độ hiển thị và số dòng cho bảng dữ liệu trên thiết bị hiện tại.</p></div><div class="form-grid">${selectField("density", "Mật độ hiển thị", [["comfortable", "Thoáng · phù hợp thao tác cảm ứng"], ["compact", "Gọn · ưu tiên bảng dữ liệu"]], settings.display.density)}${selectField("pageSize", "Số bản ghi mỗi trang", [[10, "10 bản ghi"], [25, "25 bản ghi"], [50, "50 bản ghi"]], settings.display.pageSize)}</div><div class="settings-preview mt-24"><span class="chip accent">SoulWine</span><strong>Rõ ràng trong từng chi tiết</strong><p>Ngôn ngữ: Tiếng Việt · Tiền tệ: VND · Múi giờ: Asia/Ho_Chi_Minh</p></div></div>`;
   const bytes = new Blob([JSON.stringify(workspaceData())]).size;
@@ -187,7 +187,7 @@ function showSupplierCatalogForm(id) {
 
 function lineEditorRow(index, purchase = false, values = {}) {
   const products = state.products.filter((product) => product.status === "product_active");
-  return `<div class="cart-row" data-cart-row><div class="field"><label for="cart-sku-${index}">Sản phẩm</label><select class="select" name="cartSku" id="cart-sku-${index}">${products.map((product) => `<option value="${product.sku}" ${product.sku === values.sku ? "selected" : ""}>${escapeHtml(product.name)} · ${product.unit}</option>`).join("")}</select></div><div class="field"><label for="cart-qty-${index}">Số lượng</label><input class="input" id="cart-qty-${index}" name="cartQty" type="number" min="1" step="1" value="${values.qty ?? 1}" required></div>${purchase ? `<div class="field"><label for="cart-price-${index}">Giá mua (VND)</label><input class="input" id="cart-price-${index}" name="cartPrice" type="number" min="1" step="1" value="${values.price ?? ""}" required></div>` : ""}<button type="button" class="icon-btn" data-action="remove-cart-row" aria-label="Xóa dòng">${icon("trash")}</button></div>`;
+  return `<div class="cart-row" data-cart-row><div class="field"><label for="cart-sku-${index}">Sản phẩm</label><select class="select" name="cartSku" id="cart-sku-${index}">${products.map((product) => `<option value="${product.sku}" ${product.sku === values.sku ? "selected" : ""}>${escapeHtml(product.name)} · ${product.unit}${purchase ? "" : ` · Khả dụng ${num(availableOf(product))}`}</option>`).join("")}</select></div><div class="field"><label for="cart-qty-${index}">Số lượng</label><input class="input" id="cart-qty-${index}" name="cartQty" type="number" min="1" step="1" value="${values.qty ?? 1}" required></div>${purchase ? `<div class="field"><label for="cart-price-${index}">Giá mua (VND)</label><input class="input" id="cart-price-${index}" name="cartPrice" type="number" min="1" step="1" value="${values.price ?? ""}" required></div>` : ""}<button type="button" class="icon-btn" data-action="remove-cart-row" aria-label="Xóa dòng">${icon("trash")}</button></div>`;
 }
 
 function readCart(data, purchase = false) {
@@ -204,15 +204,33 @@ function readCart(data, purchase = false) {
   });
 }
 
+// A possible duplicate is an uncancelled retail order for the same customer, created today, with the same products and quantities.
+function duplicateRetailOrder(customerId, cart) {
+  const signature = (lines) => lines.map((line) => `${line.sku}:${line.qty}`).sort().join("|");
+  return state.orders.find((order) => order.type === "Bán lẻ" && order.status !== "cancelled" && order.customerId === customerId && order.created === todayText() && signature(order.lines) === signature(cart));
+}
+
 function showRetailCart() {
   if (!state.customers.length || !state.products.some((product) => product.status === "product_active")) return toast("Thêm khách hàng và sản phẩm đang kinh doanh trước khi tạo đơn.", "info");
-  showForm("Tạo đơn bán lẻ", `<div class="form-grid">${selectField("customer", "Khách hàng", state.customers.map((customer) => [customer.id, customer.name]))}${selectField("channel", "Kênh bán", [["Tại quầy", "Tại quầy"], ["Facebook", "Facebook"]])}${selectField("paid", "Thu tiền", [["no", "Chưa thu / chờ xác nhận"], ["cash", "Đã thu tiền mặt tại quầy"]])}${inputField("reference", "Số phiếu thu")}</div><div class="section-heading mt-24"><h3>Hàng hóa</h3><button class="btn btn-secondary btn-sm" type="button" data-action="add-cart-row">${icon("plus")} Thêm dòng</button></div><div id="cart-lines">${lineEditorRow(0)}</div><div class="banner info mt-16" id="cart-summary">Đơn bán lẻ cần thu đủ 100% trước khi giữ và xuất hàng.</div>`, (data) => {
+  let acknowledgedDuplicate = "";
+  showForm("Tạo đơn bán lẻ", `<div class="form-grid">${selectField("customer", "Khách hàng", state.customers.map((customer) => [customer.id, customer.name]))}${selectField("channel", "Kênh bán", [["Tại quầy", "Tại quầy"], ["Facebook", "Facebook"]])}${selectField("receive", "Cách nhận hàng", [["Nhận tại quầy", "Nhận tại quầy"], ["Giao tận nơi", "Giao tận nơi"]])}${selectField("paid", "Thu tiền", [["no", "Chưa thu / chờ xác nhận"], ["cash", "Đã thu tiền mặt tại quầy"]])}${inputField("reference", "Số phiếu thu")}</div><div class="section-heading mt-24"><h3>Hàng hóa</h3><button class="btn btn-secondary btn-sm" type="button" data-action="add-cart-row">${icon("plus")} Thêm dòng</button></div><div id="cart-lines">${lineEditorRow(0)}</div><div class="banner info mt-16" id="cart-summary">Đơn bán lẻ cần thu đủ 100% trước khi giữ và xuất hàng.</div>`, (data) => {
     let cart;
     try { cart = readCart(data); } catch (error) { return formError(error.message); }
     if (cart.some((line) => line.qty > availableOf(productBySku(line.sku)))) return formError("Có dòng vượt tồn khả dụng. Giảm số lượng hoặc kiểm tra lại kho.");
     const collected = data.get("paid") === "cash";
     if (collected && (data.get("channel") !== "Tại quầy" || !data.get("reference").trim())) return formError("Thu tiền mặt chỉ dùng tại quầy và cần số phiếu thu.");
-    const order = { code: nextCode(state.orders, "code", `SO-${new Date().getFullYear()}-`), customerId: data.get("customer"), type: "Bán lẻ", channel: data.get("channel"), quote: "", contract: "", owner: currentUser().name, created: todayText(), createdAt: new Date().toISOString(), status: collected ? "eligible" : "pending_payment", total: cart.reduce((sum, line) => sum + line.qty * line.price, 0), paid: 0, lines: cart.map((line) => ({ ...line, held: 0, shipped: 0 })), note: "" };
+    const receive = data.get("receive");
+    const address = receive === "Giao tận nơi" ? customerShippingAddresses(customerById(data.get("customer")))[0] : "";
+    if (receive === "Giao tận nơi" && !address) return formError("Khách hàng chưa có địa chỉ nhận hàng. Cập nhật hồ sơ khách trước khi chọn giao tận nơi.");
+    const duplicate = duplicateRetailOrder(data.get("customer"), cart);
+    const duplicateKey = duplicate ? `${duplicate.code}|${data.get("customer")}|${JSON.stringify(cart)}` : "";
+    if (duplicate && acknowledgedDuplicate !== duplicateKey) {
+      acknowledgedDuplicate = duplicateKey;
+      const submit = document.querySelector('button[type="submit"][form="action-form"]');
+      if (submit) submit.innerHTML = `${icon("check")}Vẫn tạo đơn`;
+      return formError(`Có thể trùng đơn ${duplicate.code}: cùng khách, cùng ngày, cùng sản phẩm và số lượng. Chọn “Vẫn tạo đơn” để tiếp tục hoặc “Hủy” để không tạo đơn.`);
+    }
+    const order = { code: nextCode(state.orders, "code", `SO-${new Date().getFullYear()}-`), customerId: data.get("customer"), type: "Bán lẻ", channel: data.get("channel"), receive, address, quote: "", contract: "", owner: currentUser().name, created: todayText(), createdAt: new Date().toISOString(), status: collected ? "eligible" : "pending_payment", total: cart.reduce((sum, line) => sum + line.qty * line.price, 0), paid: 0, lines: cart.map((line) => ({ ...line, held: 0, shipped: 0 })), note: "" };
     state.orders.unshift(order);
     if (collected) {
       const payment = { id: nextCode(state.payments, "id", `PAY-${new Date().getFullYear()}-`, 3), record: order.code, customerId: order.customerId, amount: order.total, date: todayText(), method: "Tiền mặt", reference: data.get("reference"), status: "pending_confirm", evidenceReadyAt: new Date().toISOString(), note: "Thu đủ tại quầy" };
@@ -342,9 +360,11 @@ function showPurchaseFinanceForm(code, adjustment = false) {
     const reference = String(data.get("reference") ?? "").trim(), file = data.get("evidence");
     const note = String(data.get("note") ?? "").trim(), date = String(data.get("date") ?? "");
     const duplicate = () => !adjustment && (order.supplierPayments || []).some((entry) => entry.reference.toLowerCase() === reference.toLowerCase());
-    const validTotal = () => adjustment || Number.isSafeInteger((order.supplierPayments || []).reduce((sum, entry) => sum + entry.amount, 0) + value);
+    const paidTotal = () => (order.supplierPayments || []).reduce((sum, entry) => sum + entry.amount, 0) + value;
+    const validTotal = () => adjustment || (Number.isSafeInteger(paidTotal()) && paidTotal() <= order.amount);
     if (!guardAction(action) || !canRecord()) return formError("Hồ sơ không còn có thể ghi nhận.");
-    if (!rawAmount || !Number.isSafeInteger(value) || (!adjustment && value <= 0) || !validTotal()) return formError("Kiểm tra số tiền theo đơn vị VND.");
+    if (!rawAmount || !Number.isSafeInteger(value) || (!adjustment && value <= 0)) return formError("Kiểm tra số tiền theo đơn vị VND.");
+    if (!validTotal()) return formError("Tổng số đã trả không được vượt giá trị đơn đặt hàng.");
     if (!reference || reference.length > 120 || !file?.name || !data.has("verified")) return formError("Cần số chứng từ, tệp và xác nhận đã kiểm tra.");
     if (adjustment && (!note || note.length > 240)) return formError("Nhập căn cứ điều chỉnh đã đối chiếu.");
     if (!adjustment) {
@@ -513,7 +533,7 @@ async function handleManagementActionAsync(action, data) {
       serverSync.baseUrl = raw;
       serverSync.state = "connecting";
       addAudit("Kết nối dữ liệu dùng chung", raw, `Tài khoản máy chủ: ${serverSync.sessionLogin.email}`);
-      await serverSyncFinishLogin(serverSync.sessionLogin.email, serverSync.sessionLogin.apiPassword, serverSync.sessionLogin.newPassword, serverSync.sessionLogin.role);
+      await serverSyncFinishLogin(serverSync.sessionLogin.email, serverSync.sessionLogin.apiPassword, serverSync.sessionLogin.role);
       render(true);
       return toast(serverSync.state === "active" ? "Đã kết nối và đồng bộ dữ liệu dùng chung." : serverSync.lastError || "Máy chủ chưa chấp nhận kết nối; dữ liệu vẫn trên thiết bị.", serverSync.state === "active" ? "info" : "warning");
     }
@@ -621,7 +641,7 @@ function validateRestoredData(data) {
       emails.add(credential.email);
       if (credential.pending) { if (credential.hash !== "" || credential.salt !== "") throw new Error("Trạng thái mật khẩu chưa cấp không hợp lệ."); }
       else if (!/^[a-f0-9]{64}$/.test(credential.hash || "") || !/^[a-f0-9]{32}$/.test(credential.salt || "")) throw new Error("Dữ liệu mật khẩu không đúng định dạng đã băm.");
-      if (typeof credential.mustChange !== "boolean" || typeof credential.locked !== "boolean" || !Number.isSafeInteger(credential.failedAttempts) || credential.failedAttempts < 0) throw new Error("Trạng thái đăng nhập không hợp lệ.");
+      if (typeof credential.locked !== "boolean" || !Number.isSafeInteger(credential.failedAttempts) || credential.failedAttempts < 0) throw new Error("Trạng thái đăng nhập không hợp lệ.");
       if (credential.lockUntil !== null && !/^\d{4}-\d{2}-\d{2}T/.test(String(credential.lockUntil))) throw new Error("Thời điểm khóa đăng nhập không hợp lệ.");
     }
   }
