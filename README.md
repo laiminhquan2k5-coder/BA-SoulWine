@@ -56,7 +56,13 @@ cd soulwine-ui
 node serve.cjs
 ```
 
-Mở http://localhost:4173 và đăng nhập bằng một tài khoản demo ở đầu file [auth.js](soulwine-ui/auth.js). Dữ liệu mẫu được nạp sẵn và chỉ lưu trong trình duyệt của bạn.
+Một đơn bán lẻ trả bằng chuyển khoản đi qua ba vai trò ([tài khoản demo](soulwine-ui/auth.js#L6-L13)):
+
+1. Nhân viên bán hàng tạo đơn và ghi nhận khoản chuyển.
+2. Kế toán đối chiếu chứng từ và duyệt khoản thu.
+3. Thủ kho giữ hàng cho đơn.
+4. Nhân viên bán hàng gửi yêu cầu xuất kho.
+5. Thủ kho xuất kho và bàn giao vận chuyển.
 
 | Thư mục | Nội dung |
 |---|---|
