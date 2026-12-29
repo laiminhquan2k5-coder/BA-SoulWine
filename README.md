@@ -41,13 +41,11 @@ Mỗi user story có một sơ đồ BPMN, bảng tiêu chí chấp nhận và �
 
 ## Tài liệu
 
-GitHub không xem trước được file Word, nên bạn cần tải về để đọc.
-
 | Tài liệu | Nội dung |
 |---|---|
 | [Tuyên bố phạm vi dự án](KH5-BA4_PSS_Bao_cao_Kiem_tra_1_Bien_tap_final.docx) | Hiện trạng, vấn đề, mục tiêu, phạm vi, các bên liên quan |
 | [User Stories](SoulWine_User_Stories_Nhom_4_final.docx) | 113 user story chia theo chủ đề và epic |
-| [Acceptance Criteria](SoulWine_Acceptance_Criteria_Nhom_4_final.docx) | Sơ đồ BPMN, tiêu chí chấp nhận và ảnh màn hình của từng user story, khoảng 36 MB |
+| [Acceptance Criteria](SoulWine_Acceptance_Criteria_Nhom_4_final.docx) | Sơ đồ BPMN, tiêu chí chấp nhận và ảnh màn hình của từng user story |
 
 ## Chạy thử
 
