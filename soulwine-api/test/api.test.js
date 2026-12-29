@@ -327,7 +327,7 @@ describe("SoulWine API", () => {
     assert.equal(full.data.version, 1);
     assert.equal(full.data.revision, 1);
     assert.equal(full.data.data.note, "bản dùng chung kiểm thử");
-    const second = await api("PUT", "/api/workspace", { token: accountant, body: { version: 1, baseRevision: 1, data: { ...blob, note: "kế toán cập nhật" } } });
+    const second = await api("PUT", "/api/workspace", { token: accountant, body: { version: 1, baseRevision: 1, data: { ...blob, audit: [{ id: "A-0001", actorId: "U-002", object: "", detail: "kế toán cập nhật" }] } } });
     assert.equal(second.status, 200);
     assert.equal(second.data.revision, 2);
     const syncEvents = store.journal.filter((event) => event.action === "workspace.sync");

@@ -3,6 +3,7 @@ import { forgotPassword, login, logout, reissuePassword, resetPassword, requireP
 import { availableOf, eligibilityReason, orderEligible, services, stockSummary } from "./domain/domain.js";
 import { queryJournal } from "./store/store.js";
 import { readSharedWorkspace, saveSharedWorkspace } from "./store/shared-workspace.js";
+import { viewWorkspace } from "./store/workspace-access.js";
 
 function requirePerm(ctx, permission) {
   requirePermission(ctx, permission);
@@ -142,7 +143,7 @@ export function registerRoutes(router, store, recoveryMailer) {
     const record = readSharedWorkspace(ctx.store);
     if (!record) return { exists: false, revision: 0, savedAt: null };
     if (ctx.query.meta === "1") return { exists: true, revision: record.revision, savedAt: record.savedAt };
-    return { exists: true, version: 1, revision: record.revision, savedAt: record.savedAt, data: record.data };
+    return { exists: true, version: 1, revision: record.revision, savedAt: record.savedAt, data: viewWorkspace({ role: ctx.session.role, userId: ctx.session.userId }, record.data) };
   });
 
   router.put("/api/workspace", (ctx) => {

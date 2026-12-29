@@ -1,5 +1,6 @@
 const SYNC_CONFIG_KEY = "soulwine.serverSync";
 const SYNC_TOKEN_KEY = "soulwine.syncToken";
+const DEVICE_KEYS = ["credentials", "notifications", "editor", "workingQuotes", "tableViews", "collapsed"];
 const serverSync = { enabled: false, baseUrl: "", token: "", state: "off", lastError: "", lastSyncAt: "", serverRevision: 0, busy: false, sessionLogin: null };
 
 function readSyncConfig() { try { return JSON.parse(localStorage.getItem(SYNC_CONFIG_KEY)) || {}; } catch { return {}; } }
@@ -40,18 +41,26 @@ async function serverSyncResumeSession() {
   } finally { serverSync.busy = false; renderStorageStatus(); }
 }
 
-function serverSyncMergeCredentials(data) {
-  if (!Array.isArray(data.credentials) || !state.activeUserId) return data;
-  const localEntry = (state.credentials || []).find((entry) => entry.userId === state.activeUserId);
-  const index = data.credentials.findIndex((entry) => entry.userId === state.activeUserId);
-  if (!localEntry || index === -1) return data;
-  const serverEntry = data.credentials[index];
-  if (Date.parse(localEntry.updatedAt || 0) > Date.parse(serverEntry.updatedAt || 0) && localEntry.hash !== serverEntry.hash) {
-    const credentials = [...data.credentials];
-    credentials[index] = localEntry;
-    return { ...data, credentials };
-  }
-  return data;
+function sharedWorkspaceData() {
+  const shared = JSON.parse(workspaceStatus.serialized);
+  for (const key of DEVICE_KEYS) delete shared[key];
+  // Adopting cleans the text, so push it clean: the server compares records field by field.
+  return sanitizeDataTypeNotes(shared);
+}
+
+function withDeviceData(shared) {
+  const local = workspaceData();
+  const userIds = new Set(shared.users.map((user) => user.id));
+  const customerIds = new Set(shared.customers.map((customer) => customer.id));
+  const skus = new Set(shared.products.map((product) => product.sku));
+  const isLinked = (quote) => !!quote && customerIds.has(quote.customerId) && quote.lines.every((line) => skus.has(line.sku));
+  return {
+    ...shared,
+    ...Object.fromEntries(DEVICE_KEYS.map((key) => [key, local[key]])),
+    credentials: local.credentials.filter((entry) => userIds.has(entry.userId)),
+    editor: isLinked(local.editor) ? local.editor : null,
+    workingQuotes: Object.fromEntries(Object.entries(local.workingQuotes).filter(([, quote]) => isLinked(quote)))
+  };
 }
 
 async function serverSyncAdoptServerData(force = false) {
@@ -61,11 +70,9 @@ async function serverSyncAdoptServerData(force = false) {
   if (!full.ok || !full.data?.exists) { if (full.status === 401 || full.status === 403) { serverSyncClearToken(); serverSync.state = "authNeeded"; } return; }
   serverSync.serverRevision = full.data.revision;
   if (!force && full.data.revision === workspaceStatus.revision) return;
-  let data = full.data.data;
   try {
+    const data = withDeviceData(sanitizeDataTypeNotes(full.data.data));
     validateRestoredData(data);
-    data = typeof sanitizeDataTypeNotes === "function" ? sanitizeDataTypeNotes(data) : data;
-    data = serverSyncMergeCredentials(data);
     const split = await splitLegacyWarehouseAccount(data, credentialByUserId(WAREHOUSE_DEMO_ACCOUNT.id));
     if (split) endRemovedRoleSession(data.users);
     hydrateWorkspace({ version: 1, revision: full.data.revision, savedAt: full.data.savedAt, data });
@@ -79,11 +86,13 @@ async function serverSyncAdoptServerData(force = false) {
 
 async function serverSyncPushLocal() {
   if (!serverSyncConnected()) return;
+  const pushed = workspaceStatus.serialized;
   serverSync.busy = true;
   try {
     const base = Number.isSafeInteger(serverSync.serverRevision) ? serverSync.serverRevision : 0;
-    const result = await syncFetch("/api/workspace", { method: "PUT", token: serverSync.token, body: JSON.stringify({ version: 1, baseRevision: base, data: JSON.parse(workspaceStatus.serialized) }) });
+    const result = await syncFetch("/api/workspace", { method: "PUT", token: serverSync.token, body: JSON.stringify({ version: 1, baseRevision: base, data: sharedWorkspaceData() }) });
     if (result.status === 409) { workspaceStatus.conflict = true; serverSync.state = "conflict"; serverSync.serverRevision = result.data?.details?.currentRevision ?? base; return; }
+    if (result.data?.code === "workspace_forbidden") { serverSync.state = "authFailed"; serverSync.lastError = `${result.data.message} Tải lại dữ liệu trong Cài đặt để tiếp tục.`; return; }
     if (result.status === 401 || result.status === 403) { serverSyncClearToken(); serverSync.state = "authFailed"; serverSync.lastError = "Phiên máy chủ đã hết; đăng nhập lại để tiếp tục đồng bộ."; return; }
     if (!result.ok) { serverSync.state = "unreachable"; serverSync.lastError = "Máy chủ chưa nhận được bản lưu."; return; }
     serverSync.serverRevision = result.data.revision;
@@ -91,6 +100,7 @@ async function serverSyncPushLocal() {
     serverSync.lastSyncAt = result.data.savedAt;
     serverSync.lastError = "";
   } finally { serverSync.busy = false; renderStorageStatus(); }
+  if (workspaceStatus.serialized !== pushed) await serverSyncPushLocal();
 }
 
 async function serverSyncFinishLogin(email, apiPassword, role) {
@@ -122,9 +132,10 @@ async function serverSyncFinishLogin(email, apiPassword, role) {
     serverSync.serverRevision = meta.data.exists ? meta.data.revision : 0;
     if (!meta.data.exists || meta.data.revision === 0) {
       if (workspaceStatus.revision > 0) { serverSync.busy = false; await serverSyncPushLocal(); serverSync.busy = true; }
-    } else if (meta.data.revision !== workspaceStatus.revision) {
+    } else {
       serverSync.busy = false;
-      await serverSyncAdoptServerData();
+      // This device may still hold what the previous user's role could see.
+      await serverSyncAdoptServerData(true);
       serverSync.busy = true;
     }
   } finally { serverSync.busy = false; renderStorageStatus(); }

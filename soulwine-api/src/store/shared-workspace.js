@@ -1,4 +1,5 @@
 import { ApiError } from "../http/http.js";
+import { mergeWorkspace } from "./workspace-access.js";
 
 export function readSharedWorkspace(store) {
   const row = store.db.prepare("SELECT revision,saved_at,payload FROM shared_workspace WHERE singleton=1").get();
@@ -6,6 +7,7 @@ export function readSharedWorkspace(store) {
 }
 
 export function saveSharedWorkspace(store, meta, body) {
+  const viewer = { role: meta.actor.role, userId: meta.actor.id };
   if (body.version !== 1) throw new ApiError(400, "invalid_version", "Chỉ hỗ trợ phiên bản dữ liệu dùng chung 1.");
   if (!body.data || typeof body.data !== "object" || Array.isArray(body.data)) throw new ApiError(400, "invalid_input", "Nội dung dữ liệu dùng chung không hợp lệ.");
   if (!Number.isSafeInteger(body.baseRevision) || body.baseRevision < 0) throw new ApiError(400, "invalid_input", "Phiên bản cơ sở phải là số nguyên không âm.");
@@ -14,7 +16,7 @@ export function saveSharedWorkspace(store, meta, body) {
   db.exec("BEGIN IMMEDIATE");
   let committed = false;
   try {
-    const row = db.prepare("SELECT revision FROM shared_workspace WHERE singleton=1").get();
+    const row = db.prepare("SELECT revision,payload FROM shared_workspace WHERE singleton=1").get();
     const current = row ? row.revision : 0;
     if (body.baseRevision !== current) {
       db.exec("ROLLBACK");
@@ -22,7 +24,7 @@ export function saveSharedWorkspace(store, meta, body) {
     }
     const revision = current + 1;
     const savedAt = new Date().toISOString();
-    const payload = JSON.stringify(body.data);
+    const payload = JSON.stringify(mergeWorkspace(viewer, row && JSON.parse(row.payload), body.data));
     if (row) db.prepare("UPDATE shared_workspace SET revision=?,saved_at=?,payload=? WHERE singleton=1").run(revision, savedAt, payload);
     else db.prepare("INSERT INTO shared_workspace VALUES(1,?,?,?)").run(revision, savedAt, payload);
     const event = {

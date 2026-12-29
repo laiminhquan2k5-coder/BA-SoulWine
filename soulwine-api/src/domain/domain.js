@@ -34,6 +34,12 @@ function requireInt(value, label, { min = 0 } = {}) {
   return value;
 }
 
+function requireDiscount(value) {
+  const discount = Number(value ?? 0);
+  if (!(discount >= 0 && discount <= 100)) badRequest("invalid_discount", "Chiết khấu phải từ 0 đến 100%.");
+  return discount;
+}
+
 function requireEnum(value, allowed, label, fallback) {
   const selected = value === undefined ? fallback : value;
   if (!allowed.includes(selected)) badRequest("invalid_enum", `${label} không hợp lệ.`);
@@ -124,7 +130,7 @@ function applyPaymentEffects(tx, payment, actorName) {
   }
 }
 
-function validateLines(tx, lines, { againstAvailable = false } = {}) {
+function validateLines(tx, lines, { retail = false } = {}) {
   if (!Array.isArray(lines) || !lines.length) badRequest("invalid_lines", "Thêm ít nhất một dòng hàng.");
   const seen = new Set();
   return lines.map((line) => {
@@ -134,8 +140,9 @@ function validateLines(tx, lines, { againstAvailable = false } = {}) {
     if (seen.has(sku)) badRequest("duplicate_line", `SKU ${sku} xuất hiện nhiều lần; gộp số lượng vào một dòng.`);
     seen.add(sku);
     const qty = requireInt(Number(line.qty), `Số lượng ${sku}`, { min: 1 });
-    const price = requireInt(Number(line.price ?? product.wholesale), `Giá ${sku}`, { min: 1 });
-    if (againstAvailable && qty > availableOf(product)) badRequest("over_available", `${sku}: vượt tồn khả dụng ${availableOf(product)}.`);
+    const price = requireInt(Number(line.price ?? (retail ? product.retail : product.wholesale)), `Giá ${sku}`, { min: 1 });
+    if (retail && price !== product.retail) badRequest("invalid_price", `${sku}: đơn bán lẻ phải theo giá bán lẻ ${product.retail}.`);
+    if (retail && qty > availableOf(product)) badRequest("over_available", `${sku}: vượt tồn khả dụng ${availableOf(product)}.`);
     return { sku, qty, price };
   });
 }
@@ -260,7 +267,7 @@ export const services = {
       const defaultValidity = new Date(Date.now() + (store.list("settings")[0].rules.quoteValidityDays || 30) * 86400000).toLocaleDateString("en-GB");
       let code = null;
       store.transact({ actor: ctx.actor, action: "quotes.create", requestId: ctx.requestId, method: ctx.method, route: "quotes", ip: ctx.ip, userAgent: ctx.userAgent }, (tx) => {
-        const lines = validateLines(tx, body.lines);
+        const lines = validateLines(tx, body.lines).map((line, index) => ({ ...line, discount: requireDiscount(body.lines[index].discount) }));
         const quote = {
           code: tx.nextCode("quotes", "BG-" + new Date().getFullYear() + "-"),
           customerId: customer.id, channel: "Bán sỉ", owner: ctx.actor.name,
@@ -343,11 +350,19 @@ export const services = {
             request.approvals[ctx.session.role] = approve;
             request.status = !approve ? "rejected" : Object.values(request.approvals).every(Boolean) ? "approved" : "pending";
           }
+          if (!approve) {
+            for (const other of tx.list("approvals").filter((item) => item.type === "purchase" && item.ref === record.ref && item.status === "pending")) {
+              other.status = "cancelled";
+              other.decidedAt = record.decidedAt;
+              other.decisionNote = "Đóng bước chờ vì yêu cầu mua đã bị từ chối.";
+            }
+          }
         }
-        if (record.type === "payment" && approve) {
+        if (record.type === "payment") {
           const payment = tx.find("payments", record.ref);
-          if (payment && payment.status === "pending_confirm") applyPaymentEffects(tx, payment, ctx.actor.name);
-          else conflict("payment_state", "Giao dịch không còn chờ xác nhận.");
+          if (payment?.status !== "pending_confirm") conflict("payment_state", "Giao dịch không còn chờ xác nhận.");
+          if (approve) applyPaymentEffects(tx, payment, ctx.actor.name);
+          else payment.status = "rejected";
         }
         tx.note(`${ctx.actor.name} ${approve ? "phê duyệt" : "từ chối"} hồ sơ ${record.ref}${reason ? ` · Lý do: ${reason}` : ""}.`);
       });
@@ -469,7 +484,7 @@ export const services = {
       if (payment.collected && !String(payment.reference || "").trim()) badRequest("invalid_payment", "Cần số phiếu thu khi thu tiền tại quầy.");
       let orderCode = null;
       store.transact({ actor: ctx.actor, action: "orders.create_retail", requestId: ctx.requestId, method: ctx.method, route: "orders", ip: ctx.ip, userAgent: ctx.userAgent }, (tx) => {
-        const lines = validateLines(tx, body.lines, { againstAvailable: true }).map((line) => ({ ...line, held: 0, shipped: 0 }));
+        const lines = validateLines(tx, body.lines, { retail: true }).map((line) => ({ ...line, held: 0, shipped: 0 }));
         const total = requireInt(lines.reduce((sum, line) => sum + line.price * line.qty, 0), "Tổng tiền", { min: 1 });
         const order = {
           code: tx.nextCode("orders", "SO-" + new Date().getFullYear() + "-"),
@@ -666,6 +681,8 @@ export const services = {
         const record = tx.find("payments", id);
         if (record.status !== "pending_confirm") conflict("payment_state", "Giao dịch đã được xử lý.");
         applyPaymentEffects(tx, record, ctx.actor.name);
+        const approval = tx.list("approvals").find((item) => item.type === "payment" && item.ref === id && item.status === "pending");
+        if (approval) Object.assign(approval, { status: "approved", decidedAt: record.confirmedAt, decidedBy: ctx.actor.name, decisionNote: "Xác nhận trực tiếp trên giao dịch." });
         tx.note(`${ctx.actor.name} xác nhận giao dịch ${record.id} của ${record.record}.`);
       });
       return store.find("payments", id);
@@ -679,10 +696,10 @@ export const services = {
       let receiptCode = null;
       store.transact({ actor: ctx.actor, action: "receipts.create", requestId: ctx.requestId, method: ctx.method, route: "receipts", ip: ctx.ip, userAgent: ctx.userAgent }, (tx) => {
         const po = tx.find("purchaseOrders", body.po);
-        if (po.receipt) conflict("receipt_exists", "Đơn đặt hàng đã có phiếu tiếp nhận.");
+        if (po.receipt && po.status !== "returned") conflict("receipt_exists", "Đơn đặt hàng đã có phiếu tiếp nhận.");
         const receipt = {
           code: tx.nextCode("receipts", "PN-" + new Date().getFullYear() + "-"),
-          po: po.code, supplier: po.supplier, eta: po.receiveDate, status: "receiving",
+          po: po.code, previousReceipt: po.receipt, supplier: po.supplier, eta: po.receiveDate, status: "receiving",
           threshold: tx.list("settings")[0].rules.receiptTolerance,
           owner: ctx.actor.name, evidence: [], note: "",
           lines: po.lines.map((line) => ({ sku: line.sku, ordered: line.qty, received: null, good: null, damaged: null, counted: false })),
@@ -690,6 +707,7 @@ export const services = {
         };
         tx.list("receipts").push(receipt);
         po.receipt = receipt.code;
+        po.status = "receiving";
         receiptCode = receipt.code;
         tx.note(`${ctx.actor.name} tạo phiếu tiếp nhận ${receipt.code} cho ${po.code}.`);
       });
