@@ -2,7 +2,7 @@
 
 Bộ tài liệu phân tích nghiệp vụ và bản chạy thử của hệ thống quản lý bán hàng, báo giá, hợp đồng và kho cho một công ty kinh doanh rượu vang.
 
-Đây là bài tập lớn môn Phân tích nghiệp vụ tại Học viện Ngân hàng, do nhóm 5 sinh viên thực hiện từ tháng 10 đến tháng 12 năm 2026. Các thành viên cùng làm và đóng góp đều nhau, mỗi người 20%. SoulWine là tình huống mô phỏng, trong đó các bạn cùng lớp đóng vai khách hàng khi phỏng vấn lấy yêu cầu.
+Đây là bài tập lớn môn Phân tích nghiệp vụ tại Học viện Ngân hàng, do nhóm 5 sinh viên thực hiện từ tháng 10 đến tháng 12 năm 2026. SoulWine là tình huống mô phỏng, trong đó các bạn cùng lớp đóng vai khách hàng khi phỏng vấn lấy yêu cầu.
 
 ## Bài toán
 
